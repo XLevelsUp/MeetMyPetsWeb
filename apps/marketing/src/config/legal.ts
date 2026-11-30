@@ -79,8 +79,8 @@ const EFFECTIVE_ISO = "2026-09-10";
  * Terms and deletion did not change, so they keep EFFECTIVE rather than
  * claiming a revision they didn't have. Same rule: must equal the deploy date.
  */
-const PRIVACY_UPDATED = "26 October 2026";
-const PRIVACY_UPDATED_ISO = "2026-10-26";
+const PRIVACY_UPDATED = "30 November 2026";
+const PRIVACY_UPDATED_ISO = "2026-11-30";
 
 /* ========================================================================== */
 /* PRIVACY POLICY                                                             */
@@ -161,6 +161,7 @@ export const privacy: LegalDoc = {
             "Device and technical data — device model, operating system, app version, language, and crash diagnostics.",
             "Usage data — features used, screens viewed, and interactions such as matches made or events attended.",
             "Log data — IP address, access times and referring pages.",
+            "Advertising identifier — in the mobile apps, your device's advertising identifier, used only to measure which of our ads led to an app install. On iPhone and iPad it is collected only if you allow tracking; on Android you can delete it or opt out at any time. See section 16.",
             "Website usage — on meetmypets.app: pages viewed, the referring site and campaign tags (such as utm_source), browser and device type, approximate country, and page-performance measurements. Collected without cookies by Vercel Web Analytics and Speed Insights, and — only if you accept analytics cookies — by Google Analytics. See section 15.",
           ],
         },
@@ -190,7 +191,7 @@ export const privacy: LegalDoc = {
         },
         {
           type: "p",
-          text: "We do not sell personal data, and we do not share it for cross-context behavioural advertising as those terms are defined under the CCPA/CPRA.",
+          text: "We do not sell personal data. The one exception to not sharing data for advertising purposes is ad measurement: our mobile apps share limited device data with Meta so that we can tell which of our ads led to an app install. Section 16 describes exactly what is shared and how to opt out.",
         },
       ],
     },
@@ -275,7 +276,7 @@ export const privacy: LegalDoc = {
           type: "ul",
           items: [
             "With other users — your profile, pet profiles, community content and proximity band are visible according to the settings you choose.",
-            "With service providers acting on our instructions, under contract: Supabase (database, authentication and real-time messaging), Cloudflare (media storage, CDN and video delivery), Stream (chat infrastructure), Google Document AI (document text extraction), Digio (identity verification), Google Firebase Cloud Messaging and OneSignal (push notifications), Firebase Crashlytics (crash and error monitoring), PostHog (product analytics), Railway (application hosting), Vercel (hosting of meetmypets.app, and cookieless website analytics and performance measurement), Google Analytics (Google LLC; website analytics on meetmypets.app, only with your consent), Google (Apps Script and Sheets, for waitlist submissions made on meetmypets.app), and Resend (waitlist confirmation email).",
+            "With service providers acting on our instructions, under contract: Supabase (database, authentication and real-time messaging), Cloudflare (media storage, CDN and video delivery), Stream (chat infrastructure), Google Document AI (document text extraction), Digio (identity verification), Google Firebase Cloud Messaging and OneSignal (push notifications), Firebase Crashlytics (crash and error monitoring), PostHog (product analytics), Railway (application hosting), Vercel (hosting of meetmypets.app, and cookieless website analytics and performance measurement), Google Analytics (Google LLC; website analytics on meetmypets.app, only with your consent), Google (Apps Script and Sheets, for waitlist submissions made on meetmypets.app), Resend (waitlist confirmation email), and Meta Platforms (Facebook SDK; advertising measurement and app-install attribution in the mobile apps — see section 16).",
             "For legal reasons — where required by law, court order, or a valid request from a public authority.",
             "To protect people or animals — where we reasonably believe disclosure is necessary to prevent harm, including credible animal welfare concerns.",
             "In a corporate transaction — if the business is acquired or merged, subject to this policy continuing to apply.",
@@ -382,7 +383,7 @@ export const privacy: LegalDoc = {
           items: [
             "The right to know what personal information is collected, used and disclosed.",
             "The right to delete, and to correct inaccurate personal information.",
-            "The right to opt out of sale or sharing — note that we do not sell or share personal information as those terms are defined.",
+            "The right to opt out of the sale or sharing of personal information. We do not sell personal information. Our mobile apps share a device advertising identifier with Meta for ad measurement, which may be considered “sharing” under the CCPA/CPRA; you can opt out at any time as described in section 16.",
             "The right not to be discriminated against for exercising these rights.",
           ],
         },
@@ -425,7 +426,7 @@ export const privacy: LegalDoc = {
         },
         {
           type: "p",
-          text: "Data may be processed by our service providers in the United States (Google, Cloudflare, Stream, PostHog, Firebase, OneSignal, Resend, Vercel) and in the European Union. Where personal data leaves India we rely on Standard Contractual Clauses or an equivalent safeguard for GDPR purposes, and on the lawful transfer mechanisms notified under the DPDP Act.",
+          text: "Data may be processed by our service providers in the United States (Google, Cloudflare, Stream, PostHog, Firebase, OneSignal, Resend, Vercel, Meta) and in the European Union. Where personal data leaves India we rely on Standard Contractual Clauses or an equivalent safeguard for GDPR purposes, and on the lawful transfer mechanisms notified under the DPDP Act.",
         },
       ],
     },
@@ -448,13 +449,48 @@ export const privacy: LegalDoc = {
         },
         {
           type: "p",
-          text: "The mobile applications use Firebase Crashlytics for crash reporting and PostHog for product analytics, configured to anonymise IP addresses and not to share data with advertising networks.",
+          text: "The mobile applications use Firebase Crashlytics for crash reporting and PostHog for product analytics, both configured to anonymise IP addresses. They also include the Meta (Facebook) SDK, used only for ad measurement as described in section 16.",
+        },
+      ],
+    },
+    {
+      id: "ad-measurement",
+      title: "16. Ad measurement (Meta)",
+      body: [
+        {
+          type: "p",
+          text: "The MeetMyPets iOS and Android apps use the Meta (Facebook) SDK to measure which of our ads led someone to install the app.",
+        },
+        { type: "h3", text: "What is sent to Meta" },
+        {
+          type: "ul",
+          items: [
+            "The fact that the app was installed and opened.",
+            "Basic device information, such as device model, operating system and app version.",
+            "Your device's advertising identifier, subject to the choices described below.",
+          ],
+        },
+        {
+          type: "p",
+          text: "We do not send your name, email address, phone number, messages or pet details to Meta.",
+        },
+        { type: "h3", text: "Your choices" },
+        {
+          type: "ul",
+          items: [
+            "iPhone and iPad — your advertising identifier is shared only if you tap “Allow” on Apple's “Allow tracking?” prompt. If you decline, the app works exactly the same. You can change your choice at any time in Settings → Privacy & Security → Tracking.",
+            "Android — your advertising identifier is used unless you delete it or opt out in your phone's settings (Settings → Google → Ads, or Settings → Privacy → Ads, depending on your device).",
+          ],
+        },
+        {
+          type: "p",
+          text: "Meta handles this data under its own privacy policy, available at https://www.facebook.com/privacy/policy.",
         },
       ],
     },
     {
       id: "changes",
-      title: "16. Changes to this policy",
+      title: "17. Changes to this policy",
       body: [
         {
           type: "p",
@@ -464,7 +500,7 @@ export const privacy: LegalDoc = {
     },
     {
       id: "contact",
-      title: "17. Contact",
+      title: "18. Contact",
       body: [
         {
           type: "p",
