@@ -25,6 +25,10 @@ const isMarker = (part: string) => part.startsWith("[TO BE CONFIRMED");
 const SITE_PATH_PATTERN = /(meetmypets\.app\/[a-z][a-z-]*\/)/g;
 const isSitePath = (part: string) => part.startsWith("meetmypets.app/");
 
+// Full https:// addresses to other sites (e.g. Meta's privacy policy); a trailing full stop or comma stays text.
+const EXTERNAL_URL_PATTERN = /(https:\/\/[^\s]*[^\s.,;:)])/g;
+const isExternalUrl = (part: string) => part.startsWith("https://");
+
 /** Splits on `pattern`, mapping the delimiters through `render`. */
 function split(
   nodes: React.ReactNode[],
@@ -49,6 +53,12 @@ function withMarkers(text: string) {
     <mark key={`todo-${key}`} className="legal-todo">
       {part}
     </mark>
+  ));
+
+  nodes = split(nodes, EXTERNAL_URL_PATTERN, isExternalUrl, (part, key) => (
+    <a key={`ext-${key}`} href={part} target="_blank" rel="noopener noreferrer">
+      {part}
+    </a>
   ));
 
   nodes = split(nodes, SITE_PATH_PATTERN, isSitePath, (part, key) => (
