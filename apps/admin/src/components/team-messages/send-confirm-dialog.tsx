@@ -6,7 +6,7 @@ import { Spinner } from "@/components/shared/spinner";
 import { ReachSummary } from "@/components/team-messages/reach-summary";
 import { LinkifiedText } from "@/components/team-messages/linkified-text";
 import { RecipientsBlock, type RecipientPlan } from "@/components/team-messages/recipients-preview";
-import { AUDIENCE_TONES, ToneIcon, WHEN_TONES, fill, splitDateTime } from "@/components/team-messages/team-format";
+import { ToneIcon, WHEN_TONES, audienceTone, fill, splitDateTime } from "@/components/team-messages/team-format";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { copy } from "@/config/admin";
-import type { TeamAudience } from "@/lib/team-messages-constants";
+import type { ComposerAudience } from "@/lib/team-messages-constants";
 import type { AudienceCounts } from "@/lib/team-messages-contract";
 
 const text = copy.teamMessages;
@@ -96,7 +96,7 @@ export function SendConfirmDialog({
 }: {
   mode: "now" | "later";
   sendAtIso: string | null;
-  audience: TeamAudience;
+  audience: ComposerAudience;
   audienceDetail: string | null;
   recipientPlan: RecipientPlan;
   counts: AudienceCounts;
@@ -149,7 +149,7 @@ export function SendConfirmDialog({
             </Row>
             <Row label={r.who}>
               <div className="flex min-w-0 items-start gap-2.5">
-                <ToneIcon tone={AUDIENCE_TONES[audience]} size="sm" />
+                <ToneIcon tone={audienceTone(audience)} size="sm" />
                 <div className="min-w-0">
                   <p className="font-semibold">{text.audiences[audience]}</p>
                   {audienceDetail ? (

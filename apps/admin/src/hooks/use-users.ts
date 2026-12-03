@@ -9,6 +9,7 @@ import {
   accountsResponseSchema,
   actionResponseSchema,
   petsResponseSchema,
+  placeOptionsSchema,
   queryToSearchParams,
   speciesOptionsResponseSchema,
   type AccountActionRequest,
@@ -85,6 +86,15 @@ export function useSpeciesOptions() {
     queryKey: ["users", "species-options"],
     queryFn: () =>
       fetchJson("/api/v1/admin/reference/species", speciesOptionsResponseSchema),
+    staleTime: 5 * 60_000,
+  });
+}
+
+// State/district options with counts; locations move slowly, so a few minutes' cache is fine.
+export function usePlaceOptions() {
+  return useQuery({
+    queryKey: ["users", "place-options"],
+    queryFn: () => fetchJson("/api/v1/admin/reference/places", placeOptionsSchema),
     staleTime: 5 * 60_000,
   });
 }

@@ -17,7 +17,10 @@ import {
   bucketFor,
   comparisonLabel,
   daysBetween,
+  formatRange,
+  parseTimeZone,
   previousWindow,
+  rangeBounds,
   resolveRange,
   type ResolvedRange,
 } from "@/lib/analytics-constants";
@@ -263,6 +266,24 @@ describe("fetchAnalyticsTimeseries", () => {
     });
   });
 
+  it("asks Postgres to bucket at the viewer's midnight, and falls back to UTC until that SQL is applied", async () => {
+    configureEnv();
+    holder.admin = makeSupabaseMock({}, {});
+    const sent: Record<string, unknown>[] = [];
+    holder.admin.rpc = async (_fn: string, raw?: unknown) => {
+      const args = raw as Record<string, unknown>;
+      sent.push(args);
+      // The first (zoned) call finds no such function, as before the migration.
+      if ("p_tz" in args) return { data: null, error: { code: "PGRST202", message: "not found" } as { message: string } };
+      return { data: timeseriesPayload(), error: null };
+    };
+
+    const result = await fetchAnalyticsTimeseries(RANGE, "Asia/Kolkata");
+    expect(result.ok).toBe(true);
+    expect(sent[0]).toMatchObject({ p_tz: "Asia/Kolkata" });
+    expect(sent[1]).not.toHaveProperty("p_tz");
+  });
+
   it("re-queries clamped to the first real row when the range predates the data", async () => {
     configureEnv();
     holder.admin = makeSupabaseMock(
@@ -383,10 +404,46 @@ describe("range maths", () => {
     ["7d", "2026-08-11"],
     ["30d", "2026-07-19"],
     ["90d", "2026-05-20"],
-    ["month", "2026-07-19"],
     ["year", "2025-08-18"],
   ] as const)("resolves the %s preset", (preset, from) => {
     expect(resolveRange(preset, undefined, undefined, NOW)).toEqual({ from, to: "2026-08-17" });
+  });
+
+  it("makes This month the 1st to today, and Last month the whole previous calendar month", () => {
+    expect(resolveRange("thisMonth", undefined, undefined, NOW)).toEqual({ from: "2026-08-01", to: "2026-08-17", calendar: true });
+    expect(resolveRange("month", undefined, undefined, NOW)).toEqual({ from: "2026-07-01", to: "2026-07-31", calendar: true });
+    // January's "last month" is December of the year before.
+    expect(resolveRange("month", undefined, undefined, new Date("2027-01-10T09:00:00Z"))).toMatchObject({ from: "2026-12-01", to: "2026-12-31" });
+  });
+
+  it("makes All time run from before any data to today, with nothing to compare against", () => {
+    const all = resolveRange("all", undefined, undefined, NOW);
+    expect(all).toEqual({ from: "2020-01-01", to: "2026-08-17", allTime: true });
+    expect(comparisonLabel(all)).toBe("");
+  });
+
+  it("uses the viewer's date, not UTC's, for today", () => {
+    // 20:00 UTC on 2 Dec is already 3 Dec in India.
+    const lateUtc = new Date("2026-12-02T20:00:00Z");
+    expect(resolveRange("7d", undefined, undefined, lateUtc).to).toBe("2026-12-02");
+    expect(resolveRange("7d", undefined, undefined, lateUtc, "Asia/Kolkata").to).toBe("2026-12-03");
+  });
+
+  it("starts and ends each day at the viewer's midnight", () => {
+    expect(rangeBounds({ from: "2026-12-03", to: "2026-12-03" }, "Asia/Kolkata")).toEqual({
+      start: "2026-12-02T18:30:00.000Z",
+      endExclusive: "2026-12-03T18:30:00.000Z",
+    });
+    expect(rangeBounds({ from: "2026-12-03", to: "2026-12-03" })).toEqual({
+      start: "2026-12-03T00:00:00.000Z",
+      endExclusive: "2026-12-04T00:00:00.000Z",
+    });
+  });
+
+  it("only trusts real time zone names", () => {
+    expect(parseTimeZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    expect(parseTimeZone("Mars/Olympus")).toBe("UTC");
+    expect(parseTimeZone(null)).toBe("UTC");
   });
 
   it("honours a valid custom range and falls back on a broken one", () => {
@@ -422,9 +479,23 @@ describe("range maths", () => {
     });
   });
 
+  it("compares month presets with the same days of the month before", () => {
+    expect(previousWindow({ from: "2026-11-01", to: "2026-11-30", calendar: true })).toEqual({ from: "2026-10-01", to: "2026-10-31", calendar: true });
+    expect(previousWindow({ from: "2026-12-01", to: "2026-12-03", calendar: true })).toEqual({ from: "2026-11-01", to: "2026-11-03", calendar: true });
+    // 31 March compares with 28 February, not a day that does not exist.
+    expect(previousWindow({ from: "2027-03-01", to: "2027-03-31", calendar: true }).to).toBe("2027-02-28");
+  });
+
   it("labels the comparison with the window length", () => {
     // Short form on purpose: the long one truncated at five cards per row.
     expect(comparisonLabel({ from: "2026-07-19", to: "2026-08-17" })).toBe("vs prev. 30d");
     expect(comparisonLabel({ from: "2026-08-17", to: "2026-08-17" })).toBe("vs prev. day");
+    expect(comparisonLabel({ from: "2026-11-01", to: "2026-11-30", calendar: true })).toBe("vs Oct");
+    expect(comparisonLabel({ from: "2026-12-01", to: "2026-12-03", calendar: true })).toBe("vs 1–3 Nov");
+  });
+
+  it("spells out the dates a range covers", () => {
+    expect(formatRange({ from: "2026-11-27", to: "2026-12-03" })).toBe("27 Nov – 3 Dec 2026");
+    expect(formatRange({ from: "2025-12-04", to: "2026-12-03" })).toBe("4 Dec 2025 – 3 Dec 2026");
   });
 });

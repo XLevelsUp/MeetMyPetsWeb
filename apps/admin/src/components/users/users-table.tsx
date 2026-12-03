@@ -100,7 +100,7 @@ export function UsersTable({
     query.emailVerified !== DEFAULT_ACCOUNTS_QUERY.emailVerified ||
     query.hasPhone !== DEFAULT_ACCOUNTS_QUERY.hasPhone ||
     query.hasPets !== DEFAULT_ACCOUNTS_QUERY.hasPets ||
-    Boolean(query.q || query.joinedFrom || query.joinedTo);
+    Boolean(query.q || query.joinedFrom || query.joinedTo || query.state);
 
   const clearFilters = () =>
     setQuery((prev) => ({

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { analyticsRangeQuerySchema, type ApiError } from "@/lib/api-contract";
-import { resolveRange } from "@/lib/analytics-constants";
+import { parseTimeZone, resolveRange } from "@/lib/analytics-constants";
 import { fetchAnalyticsSummary } from "@/lib/analytics";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
@@ -23,7 +23,9 @@ export async function GET(request: NextRequest) {
 
   // The range scopes the DELTAS, not the headline totals — see the adapter.
   const query = searchParamsToQuery(analyticsRangeQuerySchema, request.nextUrl.searchParams);
-  const result = await fetchAnalyticsSummary(resolveRange(query.preset, query.from, query.to));
+  // Days start at the viewer's midnight; an unknown or missing zone falls back to UTC.
+  const tz = parseTimeZone(request.nextUrl.searchParams.get("tz"));
+  const result = await fetchAnalyticsSummary(resolveRange(query.preset, query.from, query.to, new Date(), tz), tz);
   if (!result.ok) {
     return NextResponse.json<ApiError>(
       { error: result.reason, message: result.message },

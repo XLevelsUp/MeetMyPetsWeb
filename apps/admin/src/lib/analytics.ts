@@ -19,6 +19,7 @@ import {
 } from "@/lib/api-contract";
 import {
   bucketFor,
+  DEFAULT_TIME_ZONE,
   previousWindow,
   rangeBounds,
   type ResolvedRange,
@@ -99,14 +100,15 @@ function createdColumn(ref: TableRef): string {
  */
 export async function fetchAnalyticsSummary(
   range: ResolvedRange,
+  timeZone: string = DEFAULT_TIME_ZONE,
 ): Promise<AnalyticsResult<AnalyticsSummaryResponse>> {
   if (!isSupabaseConfigured()) {
     return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
   }
 
   const supabase = createAdminClient();
-  const current = rangeBounds(range);
-  const prior = rangeBounds(previousWindow(range));
+  const current = rangeBounds(range, timeZone);
+  const prior = rangeBounds(previousWindow(range), timeZone);
 
   const fromRef = (ref: TableRef) => supabase.schema(ref.schema).from(ref.table);
 
@@ -130,23 +132,20 @@ export async function fetchAnalyticsSummary(
   const inWindow = (col: string, w: { start: string; endExclusive: string }) => (q: CountQuery) =>
     q.gte(col, w.start).lt(col, w.endExclusive);
 
-  /**
-   * Stock metrics report the all-time total as `current` (optionally
-   * narrowed by `currentFilter`); the trend compares rows created in the
-   * selected window vs the window before it (an all-time total's own delta is
-   * meaningless).
-   */
+  // Stock metrics: `current` = rows added in the selected period (same `filter` as the total), `total` = all time.
   const stockMetric = async (
     ref: TableRef,
-    currentFilter?: (q: CountQuery) => CountQuery,
+    filter?: (q: CountQuery) => CountQuery,
   ): Promise<MetricValue> => {
     const col = createdColumn(ref);
+    const windowed = (w: { start: string; endExclusive: string }) => (q: CountQuery) =>
+      filter ? filter(inWindow(col, w)(q)) : inWindow(col, w)(q);
     const [total, inRange, inPrior] = await Promise.all([
-      countRows(ref, currentFilter),
-      countRows(ref, inWindow(col, current)),
-      countRows(ref, inWindow(col, prior)),
+      countRows(ref, filter),
+      countRows(ref, windowed(current)),
+      countRows(ref, windowed(prior)),
     ]);
-    return { current: total, previous: inPrior, changePct: changePct(inRange, inPrior) };
+    return { current: inRange, previous: inPrior, changePct: changePct(inRange, inPrior), total };
   };
 
   /**
@@ -165,7 +164,7 @@ export async function fetchAnalyticsSummary(
       countRows(ref, inWindow(col, current)),
       countRows(ref, inWindow(col, prior)),
     ]);
-    return { current: open, previous: inPrior, changePct: changePct(inRange, inPrior) };
+    return { current: open, previous: inPrior, changePct: changePct(inRange, inPrior), added: inRange };
   };
 
   /**
@@ -419,12 +418,22 @@ export async function fetchAnalyticsSummary(
 
 export async function fetchAnalyticsTimeseries(
   range: ResolvedRange,
+  timeZone: string = DEFAULT_TIME_ZONE,
 ): Promise<AnalyticsResult<AnalyticsTimeseriesResponse>> {
   if (!isSupabaseConfigured()) {
     return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
   }
 
   const supabase = createAdminClient();
+
+  // Buckets at the viewer's midnight via the p_tz overload; until that SQL is applied, falls back to UTC days.
+  const callTimeseries = async (args: { p_from: string; p_to: string; p_bucket: string }) => {
+    if (timeZone !== DEFAULT_TIME_ZONE) {
+      const zoned = await supabase.rpc("admin_analytics_timeseries", { ...args, p_tz: timeZone });
+      if (zoned.error?.code !== "PGRST202") return zoned;
+    }
+    return supabase.rpc("admin_analytics_timeseries", args);
+  };
 
   /**
    * Bucketing runs in Postgres via public.admin_analytics_timeseries
@@ -437,7 +446,7 @@ export async function fetchAnalyticsTimeseries(
    */
   try {
     const bucket = bucketFor(range.from, range.to);
-    const { data, error } = await supabase.rpc("admin_analytics_timeseries", {
+    const { data, error } = await callTimeseries({
       p_from: range.from,
       p_to: range.to,
       p_bucket: bucket,
@@ -460,7 +469,7 @@ export async function fetchAnalyticsTimeseries(
     const startsAt = parsed.data.dataStartsAt;
     if (startsAt && startsAt > range.from) {
       const clamped = { from: startsAt, to: range.to };
-      const { data: reData, error: reError } = await supabase.rpc("admin_analytics_timeseries", {
+      const { data: reData, error: reError } = await callTimeseries({
         p_from: clamped.from,
         p_to: clamped.to,
         p_bucket: bucketFor(clamped.from, clamped.to),

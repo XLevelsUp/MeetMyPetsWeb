@@ -8,6 +8,7 @@ import type { TeamAudience, TeamState } from "@/lib/team-messages-constants";
 import {
   actionResultSchema,
   audienceCountsSchema,
+  inactivePeopleResponseSchema,
   placeOptionsResponseSchema,
   sendResultSchema,
   teamHistoryResponseSchema,
@@ -67,6 +68,17 @@ export function usePlaceOptions() {
     queryFn: () => teamRequest(`${BASE}/places`, placeOptionsResponseSchema),
     retry: shouldRetry,
     staleTime: 5 * 60_000,
+  });
+}
+
+// `days` is null while another audience is chosen, which keeps the query idle.
+export function useInactivePeople(days: number | null) {
+  return useQuery({
+    queryKey: ["team-messages", "inactive", days],
+    queryFn: () => teamRequest(`${BASE}/inactive?days=${days}`, inactivePeopleResponseSchema),
+    enabled: days !== null,
+    retry: shouldRetry,
+    staleTime: 60_000,
   });
 }
 

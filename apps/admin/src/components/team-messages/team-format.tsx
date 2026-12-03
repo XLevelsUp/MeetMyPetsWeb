@@ -9,6 +9,7 @@ import {
   ListChecks,
   LocateFixed,
   MapPin,
+  Moon,
   PawPrint,
   Send,
   Trash2,
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 
 import { copy } from "@/config/admin";
-import type { TeamAudience, TeamState } from "@/lib/team-messages-constants";
+import type { ComposerAudience, TeamAudience, TeamState } from "@/lib/team-messages-constants";
 import type { TeamMessage } from "@/lib/team-messages-contract";
 
 const text = copy.teamMessages;
@@ -220,6 +221,13 @@ export const AUDIENCE_TONES: Record<TeamAudience, Tone> = {
   place: { icon: MapPin, ...TONES.emerald },
   nearby: { icon: LocateFixed, ...TONES.teal },
 };
+
+// The composer's "Inactive people" card; it is sent as "people", so history shows the people tone.
+export const INACTIVE_TONE: Tone = { icon: Moon, ...TONES.amber };
+
+export function audienceTone(audience: ComposerAudience): Tone {
+  return audience === "inactive" ? INACTIVE_TONE : AUDIENCE_TONES[audience];
+}
 
 // Automatic welcome messages have no audience; they read as neutral system output.
 export const SYSTEM_TONE: Tone = { icon: CheckCircle2, ...TONES.slate };

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { analyticsRangeQuerySchema, type ApiError } from "@/lib/api-contract";
-import { resolveRange } from "@/lib/analytics-constants";
+import { parseTimeZone, resolveRange } from "@/lib/analytics-constants";
 import { fetchAnalyticsTimeseries } from "@/lib/analytics";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
@@ -22,9 +22,8 @@ export async function GET(request: NextRequest) {
 
   // Garbage or missing params fall back to the default preset (zod .catch).
   const query = searchParamsToQuery(analyticsRangeQuerySchema, request.nextUrl.searchParams);
-  const result = await fetchAnalyticsTimeseries(
-    resolveRange(query.preset, query.from, query.to),
-  );
+  const tz = parseTimeZone(request.nextUrl.searchParams.get("tz"));
+  const result = await fetchAnalyticsTimeseries(resolveRange(query.preset, query.from, query.to, new Date(), tz), tz);
   if (!result.ok) {
     return NextResponse.json<ApiError>(
       { error: result.reason, message: result.message },

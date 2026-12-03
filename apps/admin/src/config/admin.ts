@@ -283,13 +283,28 @@ export const copy = {
         "7d": "Last 7 days",
         "30d": "Last 30 days",
         "90d": "Last 90 days",
+        thisMonth: "This month",
         month: "Last month",
-        year: "Last year",
+        year: "Last 12 months",
+        all: "All time",
         custom: "Custom range…",
       },
       /** `{date}` is replaced with the first date that has data. */
       clamped: "Data begins {date}.",
+      /** `{dates}` e.g. "1 Nov – 30 Nov 2026", `{zone}` e.g. "IST". */
+      covers: "{dates} · days in {zone}",
     },
+    /** Line under each card's big number, saying what it counts. */
+    metricScope: {
+      allTime: "All time",
+      now: "Right now",
+      period: "In this period",
+      new: "New in this period",
+    },
+    /** `{count}` rows created in the selected period. */
+    addedInPeriod: "{count} new",
+    /** `{total}` the all-time count, under a "New in this period" number. */
+    ofTotal: "{total} in total",
     noData: "—",
   },
   users: {
@@ -361,6 +376,18 @@ export const copy = {
       trustPermBanned: "Permanently banned",
       trustNormal: "Normal",
       allSpecies: "All species",
+      state: "State",
+      district: "District",
+      anyPlace: "Anywhere",
+      outsideIndia: "Outside India",
+      noLocation: "No location",
+      allDistricts: "All districts",
+      /** People in the chosen state who shared no GPS, so only their state is known. */
+      districtUnknown: "District not known",
+      /** Shown while State is "Anywhere", "Outside India" or "No location". */
+      pickStateFirst: "Pick a state first",
+      /** `{name}` is the place, `{count}` how many users (or pets) it holds. */
+      placeOption: "{name} ({count})",
     },
     detail: {
       back: "Back to Users & Pets",
@@ -1296,6 +1323,7 @@ export const copy = {
       people: "Chosen people",
       place: "Country / state / city",
       nearby: "Near a point on the map",
+      inactive: "Inactive people",
     },
     states: {
       scheduled: "Scheduled",
@@ -1399,6 +1427,7 @@ export const copy = {
         people: "Every active pet of each person you pick",
         place: "People whose profile country, state or city matches",
         nearby: "People within a distance of a point on the map",
+        inactive: "People who haven't used the app for 3, 7 or more days",
       },
       comingSoon: "Coming soon",
       place: {
@@ -1462,6 +1491,7 @@ export const copy = {
         noPetPeople: "People without a pet",
         chosenPets: "Chosen pets",
         chosenPeople: "Chosen people",
+        inactivePeople: "Inactive people",
         // {species}
         speciesPets: "{species} (active pets)",
         locationNote: "For place and map audiences the database works out the list from saved locations, so only the counts are shown here.",
@@ -1473,6 +1503,30 @@ export const copy = {
         title: "These people will receive it",
         hint: "Active people with no pet yet. Everyone on this list gets it — no ticking needed.",
         empty: "Nobody active is without a pet right now.",
+      },
+      inactive: {
+        daysLabel: "Not active for at least",
+        /** `{days}` e.g. "3 days". */
+        dayChoice: "{days} days",
+        customLabel: "Other (days)",
+        title: "These people will receive it",
+        hint: "Everyone whose last sign-in or app use was at least this long ago. The list is taken when you send or schedule, and does not change afterwards.",
+        /** `{count}` people, `{days}` days. */
+        found: "{count} people have not been active for {days}+ days.",
+        empty: "Nobody has been inactive that long.",
+        /** `{ago}` e.g. "12 days ago". */
+        lastActive: "Last active {ago}",
+        today: "today",
+        /** `{days}` whole days. */
+        daysAgo: "{days} days ago",
+        /** `{max}` the backend's people limit. */
+        truncated: "Only the {max} people inactive the longest are included — the backend accepts at most {max} people per message. Send again later for the rest.",
+        noDeviceData: "App-use times couldn't be read, so this list uses last sign-in only. Someone who opens the app without signing in again may appear here by mistake.",
+        /** For the review card and history. `{days}` `{count}`. */
+        detail: "Not active for {days}+ days · {count} people",
+        /** Saved in the audit log when the reason box is left empty. `{days}`. */
+        autoReason: "Message to people inactive for {days}+ days",
+        notePush: "Reminder: this lands in the in-app Team chat. People who aren't opening the app will only notice it if a push notification goes out with it.",
       },
       // {term}
       matchesFor: "Matches for “{term}”",

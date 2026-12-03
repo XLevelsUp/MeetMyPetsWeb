@@ -291,6 +291,24 @@ describe("listAccounts filters", () => {
     expect(mock.calls.some((c) => c.key === "identity.accounts")).toBe(false);
   });
 
+  it("resolves State to the accounts placed there, including 'No location'", async () => {
+    const other = "44444444-4444-4444-4444-444444444444";
+    const mock = listable({
+      "identity.accounts": { count: 1, rows: [{ id: ACCOUNT_ID }, { id: other }] },
+      "identity.account_profiles": {
+        rows: [{ account_id: ACCOUNT_ID, country: "India", state: "Tamil Nadu", city: null, latitude: null, longitude: null }],
+      },
+    });
+    await listAccounts(accountsQuery({ state: "Tamil Nadu" }));
+    let page = mock.calls.filter((c) => c.key === "identity.accounts").at(-1);
+    expect(page?.filters).toContainEqual({ method: "in", args: ["id", [ACCOUNT_ID]] });
+
+    // The account with no profile row is the one with no location.
+    await listAccounts(accountsQuery({ state: "unknown" }));
+    page = mock.calls.filter((c) => c.key === "identity.accounts").at(-1);
+    expect(page?.filters).toContainEqual({ method: "in", args: ["id", [other]] });
+  });
+
   it("intersects a restriction filter with 'has pets' rather than letting one win", async () => {
     const other = "44444444-4444-4444-4444-444444444444";
     const mock = listable({
@@ -424,6 +442,36 @@ describe("listPets sorting and filters", () => {
     await listPets(petsQuery({ speciesId }));
     const page = mock.calls.find((c) => c.key === "pets.pets");
     expect(page?.filters).toContainEqual({ method: "eq", args: ["species_id", speciesId] });
+  });
+
+  it("filters pets by where their owner is", async () => {
+    const other = "44444444-4444-4444-4444-444444444444";
+    const mock = setup({
+      "pets.pets": { count: 1, rows: [] },
+      "public.admin_restrictions": { rows: [] },
+      "identity.accounts": { rows: [{ id: ACCOUNT_ID }, { id: other }] },
+      "identity.account_profiles": {
+        rows: [
+          { account_id: ACCOUNT_ID, country: "India", state: "TN", city: null, latitude: null, longitude: null },
+          { account_id: other, country: "India", state: "Kerala", city: null, latitude: null, longitude: null },
+        ],
+      },
+    });
+    await listPets(petsQuery({ state: "Tamil Nadu" }));
+    const page = mock.calls.filter((c) => c.key === "pets.pets").at(-1);
+    expect(page?.filters).toContainEqual({ method: "in", args: ["owner_account_id", [ACCOUNT_ID]] });
+  });
+
+  it("returns nothing, without a pets query, when nobody lives in the chosen place", async () => {
+    const mock = setup({
+      "pets.pets": { count: 1, rows: [] },
+      "public.admin_restrictions": { rows: [] },
+      "identity.accounts": { rows: [{ id: ACCOUNT_ID }] },
+      "identity.account_profiles": { rows: [] },
+    });
+    const result = await listPets(petsQuery({ state: "Goa" }));
+    expect(result.ok && result.data.total).toBe(0);
+    expect(mock.calls.some((c) => c.key === "pets.pets")).toBe(false);
   });
 
   it("filters to one owner as its own condition, never through the search box", async () => {

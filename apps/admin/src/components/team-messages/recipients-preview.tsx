@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { copy } from "@/config/admin";
 import { shouldRetry } from "@/lib/team-messages-client";
-import type { TeamAudience } from "@/lib/team-messages-constants";
+import type { ComposerAudience } from "@/lib/team-messages-constants";
 
 const t = copy.teamMessages.composer.recipients;
 const STACK = 5;
@@ -26,11 +26,13 @@ export type RecipientSource =
 export type RecipientPlan = { sources: RecipientSource[]; locationOnly: boolean };
 
 export function planRecipients(
-  audience: TeamAudience,
-  picked: { pet: PickedEntity[]; pets: PickedEntity[]; people: PickedEntity[]; speciesIds: string[] },
+  audience: ComposerAudience,
+  picked: { pet: PickedEntity[]; pets: PickedEntity[]; people: PickedEntity[]; speciesIds: string[]; inactive?: PickedEntity[] },
   speciesNames: Map<string, string>,
 ): RecipientPlan {
   switch (audience) {
+    case "inactive":
+      return { locationOnly: false, sources: [{ key: "inactive", title: t.inactivePeople, type: "static", items: picked.inactive ?? [] }] };
     case "all":
       return {
         locationOnly: false,
