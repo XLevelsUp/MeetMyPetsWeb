@@ -16,10 +16,11 @@ import { PlacePicker, type PlaceSelection } from "@/components/team-messages/pla
 import { ReachSummary } from "@/components/team-messages/reach-summary";
 import { planRecipients, RecipientsBlock } from "@/components/team-messages/recipients-preview";
 import { SendConfirmDialog } from "@/components/team-messages/send-confirm-dialog";
+import { InactivePicker } from "@/components/team-messages/inactive-picker";
 import {
-  AUDIENCE_TONES,
   ToneIcon,
   WHEN_TONES,
+  audienceTone,
   countOf,
   fill,
   formatDateTime,
@@ -29,16 +30,16 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { copy } from "@/config/admin";
-import { useAudiencePreview, useSendTeamMessage } from "@/hooks/use-team-messages";
+import { useAudiencePreview, useInactivePeople, useSendTeamMessage } from "@/hooks/use-team-messages";
 import { useSpeciesOptions } from "@/hooks/use-users";
 import {
-  TEAM_AUDIENCES,
+  COMPOSER_AUDIENCES,
   TEAM_BODY_MAX,
   TEAM_MAX_PEOPLE,
   TEAM_MAX_PETS,
   TEAM_MAX_SPECIES,
   TEAM_REASON_MAX,
-  type TeamAudience,
+  type ComposerAudience,
 } from "@/lib/team-messages-constants";
 import { audienceSchema, type AudienceInput } from "@/lib/team-messages-contract";
 import { checkSchedule, defaultSchedule, localInputToIso, localZoneName, toLocalInput } from "@/lib/team-schedule";
@@ -53,6 +54,9 @@ type Selection = {
   people: PickedEntity[];
   place: PlaceSelection;
   nearby: NearbySelection;
+  // Filled from the server's inactive list, not ticked by staff.
+  inactive: PickedEntity[];
+  inactiveDays: number;
 };
 
 const EMPTY_SELECTION: Selection = {
@@ -62,12 +66,17 @@ const EMPTY_SELECTION: Selection = {
   people: [],
   place: { countries: [], states: [], cities: [] },
   nearby: { point: null, radiusKm: 20 },
+  inactive: [],
+  inactiveDays: 7,
 };
 
 // Null means the chosen audience is not complete yet, so nothing is previewed or sent.
-export function buildAudience(audience: TeamAudience, s: Selection): AudienceInput | null {
+export function buildAudience(audience: ComposerAudience, s: Selection): AudienceInput | null {
   const candidate = (() => {
     switch (audience) {
+      // The backend has no "inactive" audience: the panel's list goes out as chosen people.
+      case "inactive":
+        return { audience: "people" as const, accountIds: s.inactive.map((p) => p.id) };
       case "species":
         return { audience, speciesIds: s.speciesIds };
       case "pet":
@@ -97,11 +106,13 @@ function namesLine(names: string[]): string | null {
 }
 
 export function describeSelection(
-  audience: TeamAudience,
+  audience: ComposerAudience,
   s: Selection,
   speciesNames: Map<string, string>,
 ): string | null {
   switch (audience) {
+    case "inactive":
+      return fill(c.inactive.detail, { days: s.inactiveDays, count: s.inactive.length });
     case "species":
       return namesLine(s.speciesIds.map((id) => speciesNames.get(id) ?? id.slice(0, 8)));
     case "pet":
@@ -139,8 +150,22 @@ function useDebounced<T>(value: T, ms: number): T {
 export function TeamComposer() {
   const router = useRouter();
   const [body, setBody] = useState("");
-  const [audience, setAudience] = useState<TeamAudience>("all");
-  const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
+  const [audience, setAudience] = useState<ComposerAudience>("all");
+  const [picked, setSelection] = useState<Selection>(EMPTY_SELECTION);
+  const inactive = useInactivePeople(audience === "inactive" ? picked.inactiveDays : null);
+  // The inactive list comes from the server; everything else is what staff picked.
+  const selection = useMemo<Selection>(
+    () => ({
+      ...picked,
+      inactive: (inactive.data?.people ?? []).map((p) => ({
+        id: p.id,
+        label: p.name ?? p.email ?? c.unnamed,
+        meta: p.name ? p.email : p.phone,
+        kind: "person" as const,
+      })),
+    }),
+    [picked, inactive.data],
+  );
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(defaultScheduleValue);
   const [reason, setReason] = useState("");
@@ -193,7 +218,9 @@ export function TeamComposer() {
     setSendError(null);
     const sendAt = when === "later" ? (localInputToIso(at) ?? undefined) : undefined;
     try {
-      const result = await send.mutateAsync({ ...built, body, sendAt, reason: reason.trim() || undefined });
+      // History will show "Chosen people", so an inactive send records why in the audit reason.
+      const fallbackReason = audience === "inactive" ? fill(c.inactive.autoReason, { days: selection.inactiveDays }) : undefined;
+      const result = await send.mutateAsync({ ...built, body, sendAt, reason: reason.trim() || fallbackReason });
       setSent(true);
       // Close the review now: navigation can take a moment, and a still-enabled "Send now" invites a second send.
       setConfirming(false);
@@ -237,9 +264,9 @@ export function TeamComposer() {
           <legend className="mb-2 text-sm font-medium">{c.audienceLabel}</legend>
           {/* Two columns even on phones: eight full-width cards were most of a phone screen of scrolling. */}
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-            {TEAM_AUDIENCES.map((value) => {
+            {COMPOSER_AUDIENCES.map((value) => {
               const active = audience === value;
-              const tone = AUDIENCE_TONES[value];
+              const tone = audienceTone(value);
               return (
                 <label
                   key={value}
@@ -308,6 +335,9 @@ export function TeamComposer() {
         ) : null}
         {audience === "place" ? <PlacePicker value={selection.place} onChange={(v) => update("place", v)} /> : null}
         {audience === "nearby" ? <NearbyPicker value={selection.nearby} onChange={(v) => update("nearby", v)} /> : null}
+        {audience === "inactive" ? (
+          <InactivePicker days={selection.inactiveDays} onDaysChange={(v) => update("inactiveDays", v)} query={inactive} />
+        ) : null}
 
         <fieldset className="flex min-w-0 flex-col gap-3">
           <legend className="mb-2 text-sm font-medium">{c.schedule.label}</legend>
@@ -401,7 +431,7 @@ export function TeamComposer() {
         <SendConfirmDialog
           mode={when}
           sendAtIso={when === "later" ? localInputToIso(at) : null}
-          audience={built.audience}
+          audience={audience}
           audienceDetail={audienceDetail}
           recipientPlan={recipientPlan}
           counts={preview.data}

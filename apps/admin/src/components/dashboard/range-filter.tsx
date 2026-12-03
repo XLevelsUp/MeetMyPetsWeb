@@ -16,9 +16,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copy } from "@/config/admin";
 import {
+  formatRange,
   RANGE_PRESETS,
   resolveRange,
   toIsoDate,
+  zoneLabel,
   type RangePreset,
 } from "@/lib/analytics-constants";
 import type { AnalyticsRangeQuery } from "@/lib/api-contract";
@@ -39,14 +41,21 @@ export function RangeFilter({
   onChange,
   /** Earliest real data, from the timeseries response. Bounds the date inputs. */
   dataStartsAt,
+  timeZone,
 }: {
   range: AnalyticsRangeQuery;
   onChange: (next: AnalyticsRangeQuery) => void;
   dataStartsAt?: string | null;
+  /** The viewer's zone; null until hydrated, when the exact-dates line is held back. */
+  timeZone: string | null;
 }) {
   const [open, setOpen] = useState(false);
-  const today = toIsoDate(new Date());
-  const resolved = resolveRange(range.preset, range.from, range.to);
+  const zone = timeZone ?? undefined;
+  const today = toIsoDate(new Date(), zone);
+  const requested = resolveRange(range.preset, range.from, range.to, new Date(), zone);
+  // "All time" really starts on the first day with data, once the charts have told us which day that is.
+  const resolved =
+    requested.allTime && dataStartsAt && dataStartsAt > requested.from ? { ...requested, from: dataStartsAt } : requested;
 
   const label =
     range.preset === "custom"
@@ -125,6 +134,15 @@ export function RangeFilter({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {/* The exact days counted, so "Last month" or "Last 7 days" is never a guess. */}
+      {timeZone && !(requested.allTime && !dataStartsAt) ? (
+        <span className="text-xs text-muted-foreground" aria-live="polite">
+          {copy.dashboard.range.covers
+            .replace("{dates}", formatRange(resolved))
+            .replace("{zone}", zoneLabel(timeZone))}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -147,6 +147,35 @@ export const teamHistoryResponseSchema = paginated(teamMessageSchema).extend({
 });
 export type TeamHistoryResponse = z.infer<typeof teamHistoryResponseSchema>;
 
+// "Inactive people": worked out by the panel, then sent as the backend's "people" audience.
+export const INACTIVE_DAY_CHOICES = [3, 7, 14, 30] as const;
+export const INACTIVE_MAX_DAYS = 365;
+
+export const inactiveQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(INACTIVE_MAX_DAYS).catch(7),
+});
+
+export const inactivePersonSchema = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  lastActiveAt: z.string(),
+});
+export type InactivePerson = z.infer<typeof inactivePersonSchema>;
+
+// `people` is longest-inactive first and capped at TEAM_MAX_PEOPLE; `truncated` says the cap cut some off.
+export const inactivePeopleResponseSchema = z.object({
+  days: z.number(),
+  cutoff: z.string(),
+  total: z.number(),
+  truncated: z.boolean(),
+  // False when the device "last active" time could not be read, so only sign-ins counted.
+  usedDeviceActivity: z.boolean(),
+  people: z.array(inactivePersonSchema),
+});
+export type InactivePeopleResponse = z.infer<typeof inactivePeopleResponseSchema>;
+
 export const placeOptionSchema = z.object({ value: z.string(), people: z.number() });
 export type PlaceOption = z.infer<typeof placeOptionSchema>;
 

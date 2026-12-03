@@ -13,9 +13,13 @@ import {
 } from "@/lib/geo/india";
 import {
   buildLocationBreakdown,
+  buildPlaceOptions,
+  matchesPlace,
+  placeAccounts,
   TOP_CITY_LIMIT,
   type LocationProfileRow,
 } from "@/lib/geo/location-breakdown";
+import { PLACE_OUTSIDE, PLACE_UNKNOWN, placeOptionsSchema } from "@/lib/users-contract";
 
 const NOW = new Date("2026-11-21T00:00:00Z");
 
@@ -156,6 +160,44 @@ describe("buildLocationBreakdown", () => {
     expect(result.byCity).toHaveLength(TOP_CITY_LIMIT);
     const aurangabads = result.byCity.filter((c) => c.city === "Aurangabad");
     expect(aurangabads.map((c) => c.state).sort()).toEqual(["Tamil Nadu", "Telangana"]);
+  });
+
+  it("places accounts for the Users & Pets filter with the same rules as the map", async () => {
+    const places = await placeAccounts(
+      ["gps", "typed", "abroad", "blank", "noProfile"],
+      [
+        profile("gps", { latitude: 11.0168, longitude: 76.9558 }),
+        profile("typed", { state: "TN" }),
+        profile("abroad", { country: "Sri Lanka" }),
+        profile("blank", { country: "India" }),
+      ],
+    );
+    expect(places.get("gps")).toEqual({ kind: "state", state: "Tamil Nadu", district: "Coimbatore" });
+    expect(places.get("typed")).toEqual({ kind: "state", state: "Tamil Nadu", district: null });
+    expect(places.get("abroad")).toEqual({ kind: "outside" });
+    expect(places.get("blank")).toEqual({ kind: "unknown" });
+    expect(places.get("noProfile")).toEqual({ kind: "unknown" });
+
+    const match = (id: string, state: string, district?: string) => matchesPlace(places.get(id)!, state, district);
+    expect(match("gps", "Tamil Nadu")).toBe(true);
+    expect(match("typed", "Tamil Nadu")).toBe(true);
+    expect(match("gps", "Tamil Nadu", "Coimbatore")).toBe(true);
+    // A typed-only account has no district, so it is "district not known", never Coimbatore.
+    expect(match("typed", "Tamil Nadu", "Coimbatore")).toBe(false);
+    expect(match("typed", "Tamil Nadu", PLACE_UNKNOWN)).toBe(true);
+    expect(match("gps", "Tamil Nadu", PLACE_UNKNOWN)).toBe(false);
+    expect(match("gps", "Kerala")).toBe(false);
+    expect(match("abroad", PLACE_OUTSIDE)).toBe(true);
+    expect(match("noProfile", PLACE_UNKNOWN)).toBe(true);
+    expect(match("abroad", PLACE_UNKNOWN)).toBe(false);
+
+    const options = buildPlaceOptions(places, new Map([["gps", 2], ["typed", 1], ["abroad", 3]]));
+    expect(placeOptionsSchema.parse(options)).toEqual(options);
+    expect(options.states).toEqual([{ state: "Tamil Nadu", accounts: 2, pets: 3 }]);
+    expect(options.districts).toEqual([{ state: "Tamil Nadu", district: "Coimbatore", accounts: 1, pets: 2 }]);
+    expect(options.noDistrict).toEqual([{ state: "Tamil Nadu", accounts: 1, pets: 1 }]);
+    expect(options.outside).toEqual({ accounts: 1, pets: 3 });
+    expect(options.unknown).toEqual({ accounts: 2, pets: 0 });
   });
 
   it("returns an empty but valid breakdown with no data", async () => {

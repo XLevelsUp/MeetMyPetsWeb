@@ -1,6 +1,7 @@
 "use client";
 
 import { FilterSelect } from "@/components/users/filter-select";
+import { PlaceFilters } from "@/components/users/place-filters";
 import { copy } from "@/config/admin";
 import { useSpeciesOptions } from "@/hooks/use-users";
 import type { PetsQuery } from "@/lib/users-contract";
@@ -58,6 +59,7 @@ export function PetFilters({
         onChange={(trust) => onChange({ trust })}
         className="w-40"
       />
+      <PlaceFilters idPrefix="pets" state={query.state} district={query.district} count="pets" onChange={onChange} />
     </>
   );
 }
