@@ -32,6 +32,11 @@ export const AUDIT_ACTIONS = [
   "blog.unpublish",
   "blog.delete",
   "blog_category.create",
+  "fundraiser.create",
+  "fundraiser.update",
+  "fundraiser.publish",
+  "fundraiser.end",
+  "fundraiser.delete",
   "ai_decision.approve",
   "ai_decision.reject",
   // Written by the backend's chat.team_admin_* functions, not by this panel (seen on Staging 2026-11-24).

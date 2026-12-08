@@ -16,18 +16,33 @@ const f = copy.blogs.editor.fields;
  * route — the browser never holds a storage credential — and the field stores
  * only the resulting public URL.
  */
+// `fit="contain"` previews the whole image, for pages that show it uncropped; the blog crops, so it keeps "cover".
+// `recommended` shows the standard size and warns (never blocks) when the upload's shape differs from it.
 export function ImageField({
   id,
   value,
   onChange,
+  fit = "cover",
+  aspectClass = "aspect-[3/2]",
+  recommended,
 }: {
   id: string;
   value: string | null;
   onChange: (url: string | null) => void;
+  fit?: "cover" | "contain";
+  aspectClass?: string;
+  recommended?: { width: number; height: number; ratio: string };
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [natural, setNatural] = useState<{ src: string; width: number; height: number } | null>(null);
+  const measured = natural && natural.src === value ? natural : null;
+  const offShape =
+    recommended && measured
+      ? Math.abs(measured.width / measured.height - recommended.width / recommended.height) > 0.03
+      : false;
+  const tooSmall = recommended && measured ? measured.width < recommended.width * 0.6 : false;
 
   async function handle(file: File | undefined) {
     if (!file) return;
@@ -51,13 +66,42 @@ export function ImageField({
     <div className="flex flex-col gap-2">
       {value ? (
         // eslint-disable-next-line @next/next/no-img-element -- admin preview of an arbitrary stored URL; next/image would need every host allowlisted.
-        <img src={value} alt="" className="aspect-[3/2] w-full rounded-md border object-cover" />
+        <img
+          src={value}
+          alt=""
+          onLoad={(event) =>
+            setNatural({
+              src: value,
+              width: event.currentTarget.naturalWidth,
+              height: event.currentTarget.naturalHeight,
+            })
+          }
+          className={`${aspectClass} w-full rounded-md border ${fit === "contain" ? "bg-muted/40 object-contain" : "object-cover"}`}
+        />
       ) : (
-        <div className="flex aspect-[3/2] w-full items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
-          <ImageUp className="mr-2 size-4" aria-hidden="true" />
-          {f.imageRules}
+        <div
+          className={`flex ${aspectClass} w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed p-3 text-center text-sm text-muted-foreground`}
+        >
+          <ImageUp className="size-4" aria-hidden="true" />
+          {recommended ? (
+            <span>
+              Recommended {recommended.width} × {recommended.height} ({recommended.ratio})
+            </span>
+          ) : (
+            f.imageRules
+          )}
         </div>
       )}
+      {recommended && measured ? (
+        <p className={`text-xs ${offShape || tooSmall ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
+          This photo is {measured.width} × {measured.height}.{" "}
+          {offShape
+            ? `Recommended ${recommended.width} × ${recommended.height} (${recommended.ratio}) — it will show whole, with a soft background filling the gap.`
+            : tooSmall
+              ? `It may look blurry; recommended ${recommended.width} × ${recommended.height}.`
+              : "Matches the recommended shape."}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => input.current?.click()}>
           {uploading ? f.uploading : value ? f.replace : f.upload}

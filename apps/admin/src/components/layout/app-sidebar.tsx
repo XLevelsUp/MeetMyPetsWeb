@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
   Flag,
+  HandHeart,
   LayoutDashboard,
   Megaphone,
   Newspaper,
@@ -48,6 +49,7 @@ const icons: Record<(typeof adminNav)[number]["icon"], LucideIcon> = {
   "shield-alert": ShieldAlert,
   store: Store,
   newspaper: Newspaper,
+  "hand-heart": HandHeart,
   megaphone: Megaphone,
   "scroll-text": ScrollText,
   settings: Settings,
