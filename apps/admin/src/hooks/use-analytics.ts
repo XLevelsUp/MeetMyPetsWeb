@@ -33,11 +33,19 @@ async function fetchJson<S extends z.ZodType>(url: string, schema: S): Promise<z
  * rather than flashing a skeleton and collapsing the page height. The charts
  * dim while `isFetching` instead — see `metric-grid.tsx`.
  */
-export function useAnalyticsSummary(range: AnalyticsRangeQuery) {
-  const search = queryToSearchParams(range).toString();
+// `tz` is the viewer's zone so days start at their midnight; null (before hydration) holds the query.
+function rangeSearch(range: AnalyticsRangeQuery, tz: string | null): string {
+  const params = queryToSearchParams(range);
+  if (tz) params.set("tz", tz);
+  return params.toString();
+}
+
+export function useAnalyticsSummary(range: AnalyticsRangeQuery, tz: string | null) {
+  const search = rangeSearch(range, tz);
   return useQuery({
-    queryKey: ["analytics", "summary", range],
+    queryKey: ["analytics", "summary", range, tz],
     queryFn: () => fetchJson(`/api/v1/admin/analytics/summary?${search}`, analyticsSummarySchema),
+    enabled: tz !== null,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -56,12 +64,13 @@ export function useLocationBreakdown() {
   });
 }
 
-export function useAnalyticsTimeseries(range: AnalyticsRangeQuery) {
-  const search = queryToSearchParams(range).toString();
+export function useAnalyticsTimeseries(range: AnalyticsRangeQuery, tz: string | null) {
+  const search = rangeSearch(range, tz);
   return useQuery({
-    queryKey: ["analytics", "timeseries", range],
+    queryKey: ["analytics", "timeseries", range, tz],
     queryFn: () =>
       fetchJson(`/api/v1/admin/analytics/timeseries?${search}`, analyticsTimeseriesSchema),
+    enabled: tz !== null,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchInterval: 60_000,

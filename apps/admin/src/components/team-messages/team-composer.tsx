@@ -3,7 +3,7 @@
 import { ArrowLeft, Loader2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useUnsavedChanges } from "@/components/providers/dialog-provider";
@@ -16,8 +16,13 @@ import { PlacePicker, type PlaceSelection } from "@/components/team-messages/pla
 import { ReachSummary } from "@/components/team-messages/reach-summary";
 import { planRecipients, RecipientsBlock } from "@/components/team-messages/recipients-preview";
 import { SendConfirmDialog } from "@/components/team-messages/send-confirm-dialog";
+import { AudienceSelect } from "@/components/team-messages/audience-select";
+import { BirthdayPicker, birthdayDayLabel } from "@/components/team-messages/birthday-picker";
+import { EmojiButton } from "@/components/team-messages/emoji-button";
+import { InactivePicker } from "@/components/team-messages/inactive-picker";
+import { IncompleteProfileList } from "@/components/team-messages/incomplete-profile-list";
+import { NoVaccinationList } from "@/components/team-messages/no-vaccination-list";
 import {
-  AUDIENCE_TONES,
   ToneIcon,
   WHEN_TONES,
   countOf,
@@ -29,16 +34,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { copy } from "@/config/admin";
-import { useAudiencePreview, useSendTeamMessage } from "@/hooks/use-team-messages";
+import {
+  useAudiencePreview,
+  useBirthdays,
+  useInactivePeople,
+  useIncompletePets,
+  useNoVaccinationPets,
+  useSendTeamMessage,
+} from "@/hooks/use-team-messages";
 import { useSpeciesOptions } from "@/hooks/use-users";
 import {
-  TEAM_AUDIENCES,
   TEAM_BODY_MAX,
   TEAM_MAX_PEOPLE,
   TEAM_MAX_PETS,
   TEAM_MAX_SPECIES,
   TEAM_REASON_MAX,
-  type TeamAudience,
+  type ComposerAudience,
 } from "@/lib/team-messages-constants";
 import { audienceSchema, type AudienceInput } from "@/lib/team-messages-contract";
 import { checkSchedule, defaultSchedule, localInputToIso, localZoneName, toLocalInput } from "@/lib/team-schedule";
@@ -53,6 +64,18 @@ type Selection = {
   people: PickedEntity[];
   place: PlaceSelection;
   nearby: NearbySelection;
+  // Filled from the server's inactive list, not ticked by staff.
+  inactive: PickedEntity[];
+  inactiveDays: number;
+  // Filled from the server's birthday lists; `birthdayOn` is "today", "tomorrow" or YYYY-MM-DD.
+  birthdayPeople: PickedEntity[];
+  birthdayPets: PickedEntity[];
+  birthdayOn: string;
+  // Filled from the server's "no vaccination certificate" list.
+  noVaccination: PickedEntity[];
+  // Filled from the server's incomplete-profile list; `incompleteBelow` is the % cut-off.
+  incompleteProfile: PickedEntity[];
+  incompleteBelow: number;
 };
 
 const EMPTY_SELECTION: Selection = {
@@ -62,12 +85,31 @@ const EMPTY_SELECTION: Selection = {
   people: [],
   place: { countries: [], states: [], cities: [] },
   nearby: { point: null, radiusKm: 20 },
+  inactive: [],
+  inactiveDays: 7,
+  birthdayPeople: [],
+  birthdayPets: [],
+  birthdayOn: "today",
+  noVaccination: [],
+  incompleteProfile: [],
+  incompleteBelow: 100,
 };
 
 // Null means the chosen audience is not complete yet, so nothing is previewed or sent.
-export function buildAudience(audience: TeamAudience, s: Selection): AudienceInput | null {
+export function buildAudience(audience: ComposerAudience, s: Selection): AudienceInput | null {
   const candidate = (() => {
     switch (audience) {
+      // The backend has no "inactive" audience: the panel's list goes out as chosen people.
+      case "inactive":
+        return { audience: "people" as const, accountIds: s.inactive.map((p) => p.id) };
+      case "birthday_people":
+        return { audience: "people" as const, accountIds: s.birthdayPeople.map((p) => p.id) };
+      case "birthday_pets":
+        return { audience: "pets" as const, petIds: s.birthdayPets.map((p) => p.id) };
+      case "no_vaccination":
+        return { audience: "pets" as const, petIds: s.noVaccination.map((p) => p.id) };
+      case "incomplete_profile":
+        return { audience: "pets" as const, petIds: s.incompleteProfile.map((p) => p.id) };
       case "species":
         return { audience, speciesIds: s.speciesIds };
       case "pet":
@@ -97,11 +139,23 @@ function namesLine(names: string[]): string | null {
 }
 
 export function describeSelection(
-  audience: TeamAudience,
+  audience: ComposerAudience,
   s: Selection,
   speciesNames: Map<string, string>,
+  // "9 December" once the server has resolved the day.
+  birthdayDate?: string,
 ): string | null {
   switch (audience) {
+    case "inactive":
+      return fill(c.inactive.detail, { days: s.inactiveDays, count: s.inactive.length });
+    case "birthday_people":
+      return fill(c.birthday.detailPeople, { date: birthdayDate ?? s.birthdayOn, count: s.birthdayPeople.length });
+    case "birthday_pets":
+      return fill(c.birthday.detailPets, { date: birthdayDate ?? s.birthdayOn, count: s.birthdayPets.length });
+    case "no_vaccination":
+      return fill(c.noVaccination.detail, { count: s.noVaccination.length });
+    case "incomplete_profile":
+      return fill(c.incompleteProfile.detail, { percent: s.incompleteBelow, count: s.incompleteProfile.length });
     case "species":
       return namesLine(s.speciesIds.map((id) => speciesNames.get(id) ?? id.slice(0, 8)));
     case "pet":
@@ -139,8 +193,53 @@ function useDebounced<T>(value: T, ms: number): T {
 export function TeamComposer() {
   const router = useRouter();
   const [body, setBody] = useState("");
-  const [audience, setAudience] = useState<TeamAudience>("all");
-  const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [audience, setAudience] = useState<ComposerAudience>("all");
+  const [picked, setSelection] = useState<Selection>(EMPTY_SELECTION);
+  const inactive = useInactivePeople(audience === "inactive" ? picked.inactiveDays : null);
+  const birthdayPeople = useBirthdays("people", audience === "birthday_people" ? picked.birthdayOn : null);
+  const birthdayPets = useBirthdays("pets", audience === "birthday_pets" ? picked.birthdayOn : null);
+  const noVaccination = useNoVaccinationPets(audience === "no_vaccination");
+  const incomplete = useIncompletePets(audience === "incomplete_profile" ? picked.incompleteBelow : null);
+  const birthdayData = audience === "birthday_pets" ? birthdayPets.data : birthdayPeople.data;
+  const birthdayDate = birthdayData ? birthdayDayLabel(birthdayData.date) : undefined;
+  // The inactive list comes from the server; everything else is what staff picked.
+  const selection = useMemo<Selection>(
+    () => ({
+      ...picked,
+      inactive: (inactive.data?.people ?? []).map((p) => ({
+        id: p.id,
+        label: p.name ?? p.email ?? c.unnamed,
+        meta: p.name ? p.email : p.phone,
+        kind: "person" as const,
+      })),
+      birthdayPeople: (birthdayPeople.data?.entries ?? []).map((p) => ({
+        id: p.id,
+        label: p.name ?? c.unnamed,
+        meta: p.detail,
+        kind: "person" as const,
+      })),
+      birthdayPets: (birthdayPets.data?.entries ?? []).map((p) => ({
+        id: p.id,
+        label: p.name ?? c.unnamed,
+        meta: p.detail,
+        kind: "pet" as const,
+      })),
+      noVaccination: (noVaccination.data?.pets ?? []).map((p) => ({
+        id: p.id,
+        label: p.name ?? c.unnamed,
+        meta: p.owner,
+        kind: "pet" as const,
+      })),
+      incompleteProfile: (incomplete.data?.pets ?? []).map((p) => ({
+        id: p.id,
+        label: p.name ?? c.unnamed,
+        meta: p.owner,
+        kind: "pet" as const,
+      })),
+    }),
+    [picked, inactive.data, birthdayPeople.data, birthdayPets.data, noVaccination.data, incomplete.data],
+  );
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(defaultScheduleValue);
   const [reason, setReason] = useState("");
@@ -157,8 +256,8 @@ export function TeamComposer() {
     [species.data],
   );
   const audienceDetail = useMemo(
-    () => describeSelection(audience, selection, speciesNames),
-    [audience, selection, speciesNames],
+    () => describeSelection(audience, selection, speciesNames, birthdayDate),
+    [audience, selection, speciesNames, birthdayDate],
   );
   const recipientPlan = useMemo(
     () => planRecipients(audience, selection, speciesNames),
@@ -184,6 +283,20 @@ export function TeamComposer() {
   // A typed, unsent message: in-app links open the app modal; reload/close keeps the browser's own box.
   useUnsavedChanges(body.trim().length > 0 && !sent);
 
+  // Puts the emoji where the cursor is (or at the end), then returns the cursor to just after it.
+  function insertAtCursor(snippet: string) {
+    const box = bodyRef.current;
+    const start = box?.selectionStart ?? body.length;
+    const end = box?.selectionEnd ?? body.length;
+    const next = body.slice(0, start) + snippet + body.slice(end);
+    if (next.length > TEAM_BODY_MAX) return;
+    setBody(next);
+    requestAnimationFrame(() => {
+      box?.focus();
+      box?.setSelectionRange(start + snippet.length, start + snippet.length);
+    });
+  }
+
   function update<K extends keyof Selection>(key: K, value: Selection[K]) {
     setSelection((prev) => ({ ...prev, [key]: value }));
   }
@@ -193,7 +306,20 @@ export function TeamComposer() {
     setSendError(null);
     const sendAt = when === "later" ? (localInputToIso(at) ?? undefined) : undefined;
     try {
-      const result = await send.mutateAsync({ ...built, body, sendAt, reason: reason.trim() || undefined });
+      // History will show "Chosen people", so an inactive send records why in the audit reason.
+      const fallbackReason =
+        audience === "inactive"
+          ? fill(c.inactive.autoReason, { days: selection.inactiveDays })
+          : audience === "birthday_people"
+            ? fill(c.birthday.autoReasonPeople, { date: birthdayDate ?? selection.birthdayOn })
+            : audience === "birthday_pets"
+              ? fill(c.birthday.autoReasonPets, { date: birthdayDate ?? selection.birthdayOn })
+              : audience === "no_vaccination"
+                ? c.noVaccination.autoReason
+                : audience === "incomplete_profile"
+                  ? fill(c.incompleteProfile.autoReason, { percent: selection.incompleteBelow })
+                  : undefined;
+      const result = await send.mutateAsync({ ...built, body, sendAt, reason: reason.trim() || fallbackReason });
       setSent(true);
       // Close the review now: navigation can take a moment, and a still-enabled "Send now" invites a second send.
       setConfirming(false);
@@ -222,48 +348,26 @@ export function TeamComposer() {
           <Label htmlFor="team-body">{c.bodyLabel}</Label>
           <LinkTextarea
             id="team-body"
+            ref={bodyRef}
             rows={7}
             value={body}
             maxLength={TEAM_BODY_MAX}
             placeholder={c.bodyPlaceholder}
             onChange={(event) => setBody(event.target.value)}
           />
-          <span className="self-end text-xs text-muted-foreground tabular-nums">
-            {fill(text.actions.counter, { count: body.length, max: TEAM_BODY_MAX })}
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <EmojiButton onPick={insertAtCursor} disabled={sent} />
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {fill(text.actions.counter, { count: body.length, max: TEAM_BODY_MAX })}
+            </span>
+          </div>
         </div>
 
-        <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-2 text-sm font-medium">{c.audienceLabel}</legend>
-          {/* Two columns even on phones: eight full-width cards were most of a phone screen of scrolling. */}
-          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-            {TEAM_AUDIENCES.map((value) => {
-              const active = audience === value;
-              const tone = AUDIENCE_TONES[value];
-              return (
-                <label
-                  key={value}
-                  className={`flex min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring sm:p-3 ${active ? tone.active : "hover:bg-muted/50"}`}
-                >
-                  <input
-                    type="radio"
-                    name="team-audience"
-                    value={value}
-                    checked={active}
-                    onChange={() => setAudience(value)}
-                    className="sr-only"
-                  />
-                  <ToneIcon tone={tone} />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="leading-snug font-medium">{text.audiences[value]}</span>
-                    <span className="hidden text-xs text-muted-foreground sm:block">{c.audienceHints[value]}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          <p className="text-xs text-muted-foreground sm:hidden">{c.audienceHints[audience]}</p>
-        </fieldset>
+        {/* A dropdown, not a card per audience: thirteen cards took most of the screen. */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label htmlFor="team-audience">{c.audienceLabel}</Label>
+          <AudienceSelect value={audience} onChange={setAudience} />
+        </div>
 
         {audience === "species" ? (
           <div className="flex flex-col gap-2">
@@ -308,6 +412,23 @@ export function TeamComposer() {
         ) : null}
         {audience === "place" ? <PlacePicker value={selection.place} onChange={(v) => update("place", v)} /> : null}
         {audience === "nearby" ? <NearbyPicker value={selection.nearby} onChange={(v) => update("nearby", v)} /> : null}
+        {audience === "inactive" ? (
+          <InactivePicker days={selection.inactiveDays} onDaysChange={(v) => update("inactiveDays", v)} query={inactive} />
+        ) : null}
+        {audience === "birthday_people" ? (
+          <BirthdayPicker kind="people" on={selection.birthdayOn} onChange={(v) => update("birthdayOn", v)} query={birthdayPeople} />
+        ) : null}
+        {audience === "birthday_pets" ? (
+          <BirthdayPicker kind="pets" on={selection.birthdayOn} onChange={(v) => update("birthdayOn", v)} query={birthdayPets} />
+        ) : null}
+        {audience === "no_vaccination" ? <NoVaccinationList query={noVaccination} /> : null}
+        {audience === "incomplete_profile" ? (
+          <IncompleteProfileList
+            below={selection.incompleteBelow}
+            onBelowChange={(v) => update("incompleteBelow", v)}
+            query={incomplete}
+          />
+        ) : null}
 
         <fieldset className="flex min-w-0 flex-col gap-3">
           <legend className="mb-2 text-sm font-medium">{c.schedule.label}</legend>
@@ -401,7 +522,7 @@ export function TeamComposer() {
         <SendConfirmDialog
           mode={when}
           sendAtIso={when === "later" ? localInputToIso(at) : null}
-          audience={built.audience}
+          audience={audience}
           audienceDetail={audienceDetail}
           recipientPlan={recipientPlan}
           counts={preview.data}

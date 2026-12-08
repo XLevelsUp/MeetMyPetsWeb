@@ -1,6 +1,7 @@
 "use client";
 
 import { FilterSelect } from "@/components/users/filter-select";
+import { PlaceFilters } from "@/components/users/place-filters";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copy } from "@/config/admin";
@@ -57,6 +58,7 @@ export function AccountFilters({
         onChange={(hasPets) => onChange({ hasPets })}
         className="w-28"
       />
+      <PlaceFilters idPrefix="users" state={query.state} district={query.district} count="accounts" onChange={onChange} />
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="users-joined-from">{copy.users.filters.joinedFrom}</Label>

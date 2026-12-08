@@ -1,5 +1,12 @@
 import "server-only";
 
+import {
+  buildPlaceOptions,
+  matchesPlace,
+  placeAccounts,
+  type AccountPlace,
+  type LocationProfileRow,
+} from "@/lib/geo/location-breakdown";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createReferenceClient, isSupabaseConfigured } from "@/lib/supabase/reference";
 import { writeAuditLog, type AuditAction } from "@/lib/audit";
@@ -18,6 +25,7 @@ import type {
   PetSummary,
   PetsQuery,
   PetsResponse,
+  PlaceOptions,
   Restriction,
   RestrictionKind,
   SpeciesOption,
@@ -237,7 +245,7 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
   }
 
   try {
-    const { page, pageSize, q, status, sort, dir, emailVerified, hasPhone, hasPets, joinedFrom, joinedTo } =
+    const { page, pageSize, q, status, sort, dir, emailVerified, hasPhone, hasPets, joinedFrom, joinedTo, state, district } =
       query;
     const offset = (page - 1) * pageSize;
     const ascending = dir === "asc";
@@ -272,6 +280,9 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
           : (await allAccountIds()).filter((id) => !owners.has(id)),
       );
     }
+
+    // Location lives in account_profiles and is resolved from GPS or typed text, so it is an id set too.
+    if (state) intersect(await accountIdsInPlace(state, district));
 
     // An empty set after intersection means no row can match — skip the page
     // query rather than sending `in.()` and letting PostgREST decide.
@@ -440,6 +451,47 @@ async function allAccountIds(): Promise<string[]> {
   const { data, error } = await from(TABLES.accounts).select("id").range(0, 49_999);
   if (error) throw new Error(`identity.accounts: ${error.message}`);
   return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
+const PROFILE_PAGE = 1000;
+
+// Paged: PostgREST caps a response at max-rows (1000 by default), so one big range would silently truncate.
+async function allLocationProfiles(): Promise<LocationProfileRow[]> {
+  const rows: LocationProfileRow[] = [];
+  for (let offset = 0; ; offset += PROFILE_PAGE) {
+    const { data, error } = await from(TABLES.profiles)
+      .select("account_id,country,state,city,latitude,longitude")
+      .order("account_id")
+      .range(offset, offset + PROFILE_PAGE - 1);
+    if (error) throw new Error(`identity.account_profiles: ${error.message}`);
+    const page = (data ?? []) as LocationProfileRow[];
+    rows.push(...page);
+    if (page.length < PROFILE_PAGE) return rows;
+  }
+}
+
+/** State and district of every account, same rules as the dashboard map. TODO(scale): fold into SQL past a few thousand accounts. */
+async function allAccountPlaces(): Promise<Map<string, AccountPlace>> {
+  const [ids, profiles] = await Promise.all([allAccountIds(), allLocationProfiles()]);
+  return placeAccounts(ids, profiles);
+}
+
+async function accountIdsInPlace(state: string, district?: string): Promise<string[]> {
+  const places = await allAccountPlaces();
+  return [...places].filter(([, where]) => matchesPlace(where, state, district)).map(([id]) => id);
+}
+
+/** Options for the State and District dropdowns, with account and pet counts. */
+export async function listPlaceOptions(): Promise<UsersResult<PlaceOptions>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
+  }
+  try {
+    const [places, petsByOwner] = await Promise.all([allAccountPlaces(), petOwnerCounts()]);
+    return { ok: true, data: buildPlaceOptions(places, petsByOwner) };
+  } catch (error) {
+    return { ok: false, reason: "query_failed", message: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /**
@@ -699,7 +751,7 @@ export async function listPets(query: PetsQuery): Promise<UsersResult<PetsRespon
   }
 
   try {
-    const { page, pageSize, q, status, sort, dir, speciesId, trust, ownerId } = query;
+    const { page, pageSize, q, status, sort, dir, speciesId, trust, ownerId, state, district } = query;
     const offset = (page - 1) * pageSize;
     const ascending = dir === "asc";
 
@@ -708,6 +760,15 @@ export async function listPets(query: PetsQuery): Promise<UsersResult<PetsRespon
     if (status === "flagged") {
       flaggedIds = await idsWithRestriction("pet", "flagged");
       if (flaggedIds.length === 0) {
+        return { ok: true, data: { items: [], page, pageSize, total: 0 } };
+      }
+    }
+
+    // A pet is where its owner is: resolve the owners in that place, then filter on owner_account_id.
+    let ownersInPlace: string[] | null = null;
+    if (state) {
+      ownersInPlace = await accountIdsInPlace(state, district);
+      if (ownersInPlace.length === 0) {
         return { ok: true, data: { items: [], page, pageSize, total: 0 } };
       }
     }
@@ -730,6 +791,7 @@ export async function listPets(query: PetsQuery): Promise<UsersResult<PetsRespon
     }
 
     if (ownerId && UUID_RE.test(ownerId)) request = request.eq("owner_account_id", ownerId);
+    if (ownersInPlace) request = request.in("owner_account_id", ownersInPlace);
 
     if (speciesId !== "all" && UUID_RE.test(speciesId)) {
       request = request.eq("species_id", speciesId);

@@ -283,13 +283,28 @@ export const copy = {
         "7d": "Last 7 days",
         "30d": "Last 30 days",
         "90d": "Last 90 days",
+        thisMonth: "This month",
         month: "Last month",
-        year: "Last year",
+        year: "Last 12 months",
+        all: "All time",
         custom: "Custom range…",
       },
       /** `{date}` is replaced with the first date that has data. */
       clamped: "Data begins {date}.",
+      /** `{dates}` e.g. "1 Nov – 30 Nov 2026", `{zone}` e.g. "IST". */
+      covers: "{dates} · days in {zone}",
     },
+    /** Line under each card's big number, saying what it counts. */
+    metricScope: {
+      allTime: "All time",
+      now: "Right now",
+      period: "In this period",
+      new: "New in this period",
+    },
+    /** `{count}` rows created in the selected period. */
+    addedInPeriod: "{count} new",
+    /** `{total}` the all-time count, under a "New in this period" number. */
+    ofTotal: "{total} in total",
     noData: "—",
   },
   users: {
@@ -361,6 +376,18 @@ export const copy = {
       trustPermBanned: "Permanently banned",
       trustNormal: "Normal",
       allSpecies: "All species",
+      state: "State",
+      district: "District",
+      anyPlace: "Anywhere",
+      outsideIndia: "Outside India",
+      noLocation: "No location",
+      allDistricts: "All districts",
+      /** People in the chosen state who shared no GPS, so only their state is known. */
+      districtUnknown: "District not known",
+      /** Shown while State is "Anywhere", "Outside India" or "No location". */
+      pickStateFirst: "Pick a state first",
+      /** `{name}` is the place, `{count}` how many users (or pets) it holds. */
+      placeOption: "{name} ({count})",
     },
     detail: {
       back: "Back to Users & Pets",
@@ -1296,6 +1323,11 @@ export const copy = {
       people: "Chosen people",
       place: "Country / state / city",
       nearby: "Near a point on the map",
+      inactive: "Inactive people",
+      birthday_people: "People's birthdays",
+      birthday_pets: "Pets' birthdays",
+      no_vaccination: "No vaccination certificate",
+      incomplete_profile: "Incomplete pet profiles",
     },
     states: {
       scheduled: "Scheduled",
@@ -1390,6 +1422,22 @@ export const copy = {
       bodyLabel: "Message",
       bodyPlaceholder: "Write your message. Plain text; links are allowed.",
       audienceLabel: "Who should receive it?",
+      audienceGroups: { standard: "Standard", smart: "Smart lists (worked out for you)" },
+      emoji: {
+        button: "Emoji",
+        label: "Insert an emoji",
+        groups: {
+          smileys: "Smileys & hands",
+          pets: "Pets & animals",
+          celebrate: "Celebrations",
+          love: "Love",
+          care: "Health & care",
+          food: "Food & water",
+          outdoors: "Outdoors & weather",
+          symbols: "Symbols",
+        },
+        more: "Need another? Type or paste any emoji — on Windows press Win + . (full stop).",
+      },
       audienceHints: {
         all: "Every active pet, plus every active person with no pet",
         species: "Active pets of the animal types you pick",
@@ -1399,6 +1447,11 @@ export const copy = {
         people: "Every active pet of each person you pick",
         place: "People whose profile country, state or city matches",
         nearby: "People within a distance of a point on the map",
+        inactive: "People who haven't used the app for 3, 7 or more days",
+        birthday_people: "People whose birthday is on a day you pick",
+        birthday_pets: "Pets whose birthday is on a day you pick",
+        no_vaccination: "Active pets that have never uploaded a vaccination certificate",
+        incomplete_profile: "Active pets whose profile is less than 50%, 75% or 100% complete",
       },
       comingSoon: "Coming soon",
       place: {
@@ -1462,6 +1515,11 @@ export const copy = {
         noPetPeople: "People without a pet",
         chosenPets: "Chosen pets",
         chosenPeople: "Chosen people",
+        inactivePeople: "Inactive people",
+        birthdayPeople: "People with a birthday",
+        birthdayPets: "Pets with a birthday",
+        noVaccination: "Pets with no vaccination certificate",
+        incompleteProfile: "Pets with an incomplete profile",
         // {species}
         speciesPets: "{species} (active pets)",
         locationNote: "For place and map audiences the database works out the list from saved locations, so only the counts are shown here.",
@@ -1473,6 +1531,101 @@ export const copy = {
         title: "These people will receive it",
         hint: "Active people with no pet yet. Everyone on this list gets it — no ticking needed.",
         empty: "Nobody active is without a pet right now.",
+      },
+      inactive: {
+        daysLabel: "Not active for at least",
+        /** `{days}` e.g. "3 days". */
+        dayChoice: "{days} days",
+        customLabel: "Other (days)",
+        title: "These people will receive it",
+        hint: "Everyone whose last sign-in or app use was at least this long ago. The list is taken when you send or schedule, and does not change afterwards.",
+        /** `{count}` people, `{days}` days. */
+        found: "{count} people have not been active for {days}+ days.",
+        empty: "Nobody has been inactive that long.",
+        /** `{ago}` e.g. "12 days ago". */
+        lastActive: "Last active {ago}",
+        today: "today",
+        /** `{days}` whole days. */
+        daysAgo: "{days} days ago",
+        /** `{max}` the backend's people limit. */
+        truncated: "Only the {max} people inactive the longest are included — the backend accepts at most {max} people per message. Send again later for the rest.",
+        noDeviceData: "App-use times couldn't be read, so this list uses last sign-in only. Someone who opens the app without signing in again may appear here by mistake.",
+        /** For the review card and history. `{days}` `{count}`. */
+        detail: "Not active for {days}+ days · {count} people",
+        /** Saved in the audit log when the reason box is left empty. `{days}`. */
+        autoReason: "Message to people inactive for {days}+ days",
+        notePush: "Reminder: this lands in the in-app Team chat. People who aren't opening the app will only notice it if a push notification goes out with it.",
+      },
+      incompleteProfile: {
+        belowLabel: "Profile completed less than",
+        /** `{percent}` */
+        choice: "{percent}%",
+        title: "These pets will receive it",
+        hint: "Uses the profile completion % the app shows owners. Least complete first. The list is taken when you send or schedule.",
+        /** `{count}` `{percent}` */
+        found: "{count} active pets are less than {percent}% complete.",
+        empty: "No active pet is below that.",
+        /** `{percent}` */
+        percent: "{percent}% complete",
+        /** `{owner}` */
+        owner: "owner {owner}",
+        /** `{count}` */
+        unknown: "{count} active pets have no completion % yet, so they can't be included.",
+        /** `{max}` the backend's limit. */
+        truncated: "Only the {max} least complete are included — the backend accepts at most {max} pets per message. Send again for the rest.",
+        /** For the review card and history. `{percent}` `{count}`. */
+        detail: "Profile under {percent}% · {count} pets",
+        /** Saved in the audit log when the reason box is left empty. `{percent}`. */
+        autoReason: "Reminder to complete pet profiles under {percent}%",
+        tip: "Tip: say what's usually missing (photo, breed, date of birth, bio) so owners know what to add.",
+      },
+      noVaccination: {
+        title: "These pets will receive it",
+        hint: "Active pets with no vaccination certificate uploaded. Pets whose upload is waiting for review, rejected or approved are left out. The list is taken when you send or schedule.",
+        /** `{count}` */
+        found: "{count} active pets have never uploaded a vaccination certificate.",
+        empty: "Every active pet has uploaded a vaccination certificate.",
+        /** `{owner}` */
+        owner: "owner {owner}",
+        /** `{date}` */
+        added: "profile added {date}",
+        /** `{max}` the backend's limit. */
+        truncated: "Only the {max} oldest profiles are included — the backend accepts at most {max} pets per message. Send again for the rest.",
+        /** For the review card and history. `{count}`. */
+        detail: "No vaccination certificate · {count} pets",
+        /** Saved in the audit log when the reason box is left empty. */
+        autoReason: "Reminder to upload a vaccination certificate",
+        tip: "Tip: say in the message where in the app to upload it, so the reminder is easy to act on.",
+      },
+      birthday: {
+        dayLabel: "Birthday on",
+        today: "Today",
+        tomorrow: "Tomorrow",
+        pickDate: "Pick a date",
+        title: "These will receive it",
+        hint: "Matched on day and month of the date of birth, in India time. People born on 29 February are included on 28 February in other years. The list is taken when you send or schedule.",
+        /** `{date}` e.g. "9 December". */
+        on: "Birthdays on {date}",
+        /** `{count}` `{date}` */
+        foundPeople: "{count} people have a birthday on {date}.",
+        foundPets: "{count} pets have a birthday on {date}.",
+        emptyPeople: "No one with a saved date of birth has a birthday that day.",
+        emptyPets: "No active pet with a saved date of birth has a birthday that day.",
+        /** `{age}` */
+        turning: "Turns {age}",
+        estimated: "estimated",
+        estimatedHint: "The owner wasn't sure of the exact date, so this birthday may be off.",
+        /** `{owner}` */
+        owner: "owner {owner}",
+        /** `{max}` the backend's limit. */
+        truncated: "Only the first {max} are included — the backend accepts at most {max} per message. Send again for the rest.",
+        noDob: "Only records with a saved date of birth can be found; many accounts and pets don't have one yet.",
+        /** For the review card and history. `{date}` `{count}`. */
+        detailPeople: "Birthday on {date} · {count} people",
+        detailPets: "Birthday on {date} · {count} pets",
+        /** Saved in the audit log when the reason box is left empty. `{date}`. */
+        autoReasonPeople: "Birthday message to people born on {date}",
+        autoReasonPets: "Birthday message to pets born on {date}",
       },
       // {term}
       matchesFor: "Matches for “{term}”",

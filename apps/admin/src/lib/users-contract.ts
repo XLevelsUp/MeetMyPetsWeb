@@ -217,6 +217,13 @@ const dateFilter = z
   .optional()
   .catch(undefined);
 
+// Geography filter values that are not state names; no Indian state or district carries these names.
+export const PLACE_OUTSIDE = "outside";
+export const PLACE_UNKNOWN = "unknown";
+
+// A state name, "outside" or "unknown"; a district name, or "unknown" for "in this state, district not known".
+const placeFilter = z.string().trim().min(1).max(80).optional().catch(undefined);
+
 export const accountsQuerySchema = listQuerySchema.extend({
   status: z.enum(ACCOUNT_STATUS_FILTERS).catch("all"),
   sort: z.enum(ACCOUNT_SORTS).catch("created_at"),
@@ -226,6 +233,8 @@ export const accountsQuerySchema = listQuerySchema.extend({
   hasPets: z.enum(TRISTATE).catch("all"),
   joinedFrom: dateFilter,
   joinedTo: dateFilter,
+  state: placeFilter,
+  district: placeFilter,
 });
 export type AccountsQuery = z.infer<typeof accountsQuerySchema>;
 
@@ -238,6 +247,9 @@ export const petsQuerySchema = listQuerySchema.extend({
   trust: z.enum(PET_TRUST_FILTERS).catch("all"),
   // Owner drill-down from the users tab; its own field so it never hides inside the search box.
   ownerId: z.guid().optional().catch(undefined),
+  // Pets have no location of their own: they are placed where their owner is.
+  state: placeFilter,
+  district: placeFilter,
 });
 export type PetsQuery = z.infer<typeof petsQuerySchema>;
 
@@ -266,6 +278,17 @@ export const speciesOptionsResponseSchema = z.object({
   items: z.array(speciesOptionSchema),
 });
 export type SpeciesOption = z.infer<typeof speciesOptionSchema>;
+
+// State/district dropdown options with counts; names only — coordinates never leave the server.
+const placeCountSchema = z.object({ accounts: z.number().int(), pets: z.number().int() });
+export const placeOptionsSchema = z.object({
+  states: z.array(placeCountSchema.extend({ state: z.string() })),
+  districts: z.array(placeCountSchema.extend({ state: z.string(), district: z.string() })),
+  noDistrict: z.array(placeCountSchema.extend({ state: z.string() })),
+  outside: placeCountSchema,
+  unknown: placeCountSchema,
+});
+export type PlaceOptions = z.infer<typeof placeOptionsSchema>;
 
 /**
  * `searchParamsToQuery` / `queryToSearchParams` moved to `contract-shared.ts`

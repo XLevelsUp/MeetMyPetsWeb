@@ -121,7 +121,8 @@ export function PetsTable({
     query.speciesId !== DEFAULT_PETS_QUERY.speciesId ||
     query.trust !== DEFAULT_PETS_QUERY.trust ||
     Boolean(query.q) ||
-    Boolean(query.ownerId);
+    Boolean(query.ownerId) ||
+    Boolean(query.state);
 
   const clearFilters = () =>
     setQuery((prev) => ({

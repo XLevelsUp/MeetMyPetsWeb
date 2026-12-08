@@ -1,5 +1,6 @@
 import type { LocationBreakdown } from "@/lib/api-contract";
 import { classifyCountry, districtAt, normalizeCity, normalizeState, stateAt } from "@/lib/geo/india";
+import { PLACE_OUTSIDE, PLACE_UNKNOWN, type PlaceOptions } from "@/lib/users-contract";
 
 export type LocationAccountRow = { id: string; deleted_at: string | null };
 
@@ -115,5 +116,90 @@ export async function buildLocationBreakdown(
     byCity: [...cities.values()]
       .sort((a, b) => byCount(a, b) || a.city.localeCompare(b.city))
       .slice(0, TOP_CITY_LIMIT),
+  };
+}
+
+/** Where one account is, for the Users & Pets geography filter. District is null without GPS. */
+export type AccountPlace =
+  | { kind: "state"; state: string; district: string | null }
+  | { kind: "outside" }
+  | { kind: "unknown" };
+
+export { PLACE_OUTSIDE, PLACE_UNKNOWN };
+
+/** Same rules as the dashboard map: GPS first, then typed state, else abroad or unknown. */
+export async function placeAccount(profile: LocationProfileRow | undefined): Promise<AccountPlace> {
+  const where = place(profile);
+  if (where.kind !== "state") return where;
+  const district = where.via === "coordinates" ? await districtAt(where.state, where.longitude, where.latitude) : null;
+  return { kind: "state", state: where.state, district };
+}
+
+/** One place per account id; accounts with no profile row are "unknown". */
+export async function placeAccounts(
+  accountIds: string[],
+  profiles: LocationProfileRow[],
+): Promise<Map<string, AccountPlace>> {
+  const profileByAccount = new Map(profiles.map((p) => [p.account_id, p]));
+  const places = new Map<string, AccountPlace>();
+  for (const id of accountIds) places.set(id, await placeAccount(profileByAccount.get(id)));
+  return places;
+}
+
+/** `state` is a state name, PLACE_OUTSIDE or PLACE_UNKNOWN; `district` a name or PLACE_UNKNOWN (state known, no GPS). */
+export function matchesPlace(where: AccountPlace, state: string, district?: string): boolean {
+  if (state === PLACE_OUTSIDE) return where.kind === "outside";
+  if (state === PLACE_UNKNOWN) return where.kind === "unknown";
+  if (where.kind !== "state" || where.state !== state) return false;
+  if (!district) return true;
+  return district === PLACE_UNKNOWN ? where.district === null : where.district === district;
+}
+
+type PlaceCount = { accounts: number; pets: number };
+
+/** Dropdown options with how many accounts and pets each holds; a pet is counted where its owner is. */
+export function buildPlaceOptions(
+  places: Map<string, AccountPlace>,
+  petsByOwner: Map<string, number>,
+): PlaceOptions {
+  const states = new Map<string, PlaceCount>();
+  const districts = new Map<string, PlaceCount & { state: string; district: string }>();
+  const noDistrict = new Map<string, PlaceCount>();
+  const outside: PlaceCount = { accounts: 0, pets: 0 };
+  const unknown: PlaceCount = { accounts: 0, pets: 0 };
+  const add = (count: PlaceCount, pets: number) => {
+    count.accounts += 1;
+    count.pets += pets;
+  };
+  const tally = (map: Map<string, PlaceCount>, key: string, pets: number) => {
+    const entry = map.get(key) ?? { accounts: 0, pets: 0 };
+    add(entry, pets);
+    map.set(key, entry);
+  };
+
+  for (const [id, where] of places) {
+    const pets = petsByOwner.get(id) ?? 0;
+    if (where.kind === "outside") add(outside, pets);
+    else if (where.kind === "unknown") add(unknown, pets);
+    else {
+      tally(states, where.state, pets);
+      if (where.district) {
+        const key = `${where.state}|${where.district}`;
+        const entry = districts.get(key) ?? { state: where.state, district: where.district, accounts: 0, pets: 0 };
+        add(entry, pets);
+        districts.set(key, entry);
+      } else {
+        tally(noDistrict, where.state, pets);
+      }
+    }
+  }
+
+  const byState = (a: { state: string }, b: { state: string }) => a.state.localeCompare(b.state);
+  return {
+    states: [...states.entries()].map(([state, c]) => ({ state, ...c })).sort(byState),
+    districts: [...districts.values()].sort((a, b) => byState(a, b) || a.district.localeCompare(b.district)),
+    noDistrict: [...noDistrict.entries()].map(([state, c]) => ({ state, ...c })).sort(byState),
+    outside,
+    unknown,
   };
 }
