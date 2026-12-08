@@ -572,6 +572,15 @@ probes the table first and returns `unavailable` **without touching the score**
 are not yet merged into the Trust review ledger, so a penalised pet's score
 sits below what `trust_score_events` alone implies.
 
+## ⚠️ NOT YET APPLIED — dashboard days in the viewer's time zone (written 2026-12-03)
+
+`supabase/migrations/20261203000000_admin_analytics_timeseries_tz.sql` adds a
+`(p_from, p_to, p_bucket, p_tz)` overload of `admin_analytics_timeseries` that
+buckets the charts at the viewer's midnight (e.g. `Asia/Kolkata`). The metric
+cards already count in the viewer's zone without it. Until it is applied, the
+panel gets PGRST202 for the 4-arg call and falls back to the 3-arg UTC version,
+so the charts' days still start at 05:30 IST.
+
 ## Applied 2026-08-17 — ranged analytics
 
 - `20260817000000_admin_analytics_timeseries_ranged` — adds the
@@ -995,6 +1004,18 @@ non-staff actor (`not_allowed`); as a moderator, saving the same text gives
 pet_welcome without `{pet_name}` gives `pet_name_missing`; the active texts
 were unchanged afterwards. A real save/stop has not been done from here.
 Screen: `/team-messages/welcome` (`components/team-messages/welcome-editor.tsx`).
+
+**"Inactive people" audience (panel-only, 2026-12-10).** The backend has no
+inactivity audience, so the composer works out the list itself
+(`lib/inactive-people.ts`) and sends it as `people` with `account_ids` (max
+1000, longest-inactive first). "Last active" = the latest of
+`identity.accounts.last_login_at`, the newest `identity.account_devices.last_active_at`
+for the account, and `created_at`. ⚠️ Unverified: whether either column is
+updated when someone merely opens the app (vs. signs in) — `last_activity_at`
+is null everywhere and devices were empty on 2026-08-17. If the devices read
+fails, the screen says it fell back to sign-ins only. History shows these sends
+as "Chosen people"; the audit reason defaults to "Message to people inactive
+for N+ days".
 
 **Times:** `p_send_at` is always sent as zoned ISO (`toISOString()`, `Z`); the
 UI picks in 12-hour local time and never sends a zoneless value.

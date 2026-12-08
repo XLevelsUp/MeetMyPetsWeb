@@ -8,6 +8,11 @@ import type { TeamAudience, TeamState } from "@/lib/team-messages-constants";
 import {
   actionResultSchema,
   audienceCountsSchema,
+  inactivePeopleResponseSchema,
+  birthdayResponseSchema,
+  noVaccinationResponseSchema,
+  incompleteResponseSchema,
+  type BirthdayKind,
   placeOptionsResponseSchema,
   sendResultSchema,
   teamHistoryResponseSchema,
@@ -67,6 +72,51 @@ export function usePlaceOptions() {
     queryFn: () => teamRequest(`${BASE}/places`, placeOptionsResponseSchema),
     retry: shouldRetry,
     staleTime: 5 * 60_000,
+  });
+}
+
+// `days` is null while another audience is chosen, which keeps the query idle.
+export function useInactivePeople(days: number | null) {
+  return useQuery({
+    queryKey: ["team-messages", "inactive", days],
+    queryFn: () => teamRequest(`${BASE}/inactive?days=${days}`, inactivePeopleResponseSchema),
+    enabled: days !== null,
+    retry: shouldRetry,
+    staleTime: 60_000,
+  });
+}
+
+// `below` is null while another audience is chosen, which keeps the query idle.
+export function useIncompletePets(below: number | null) {
+  return useQuery({
+    queryKey: ["team-messages", "incomplete-profiles", below],
+    queryFn: () => teamRequest(`${BASE}/incomplete-profiles?below=${below}`, incompleteResponseSchema),
+    enabled: below !== null,
+    retry: shouldRetry,
+    staleTime: 60_000,
+  });
+}
+
+// Idle until the "No vaccination certificate" audience is chosen.
+export function useNoVaccinationPets(enabled: boolean) {
+  return useQuery({
+    queryKey: ["team-messages", "no-vaccination"],
+    queryFn: () => teamRequest(`${BASE}/no-vaccination`, noVaccinationResponseSchema),
+    enabled,
+    retry: shouldRetry,
+    staleTime: 60_000,
+  });
+}
+
+// `on` is null while another audience is chosen, which keeps the query idle.
+export function useBirthdays(kind: BirthdayKind, on: string | null) {
+  return useQuery({
+    queryKey: ["team-messages", "birthdays", kind, on],
+    queryFn: () =>
+      teamRequest(`${BASE}/birthdays?kind=${kind}&on=${encodeURIComponent(on ?? "today")}`, birthdayResponseSchema),
+    enabled: on !== null,
+    retry: shouldRetry,
+    staleTime: 60_000,
   });
 }
 

@@ -28,12 +28,24 @@ import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { copy } from "@/config/admin";
 import { useUrlSyncedQuery } from "@/hooks/use-url-query";
 import { useAnalyticsSummary, useAnalyticsTimeseries } from "@/hooks/use-analytics";
+import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
 import { bucketFor, comparisonLabel, resolveRange } from "@/lib/analytics-constants";
 import {
   DEFAULT_ANALYTICS_RANGE_QUERY,
   type AnalyticsRangeQuery,
   type MetricKey,
 } from "@/lib/api-contract";
+
+// What each card's big number counts, said under it so "Users" not moving with the period reads as intended.
+const metricScope: Record<MetricKey, "allTime" | "now" | "period" | "new"> = {
+  totalUsers: "new",
+  activePets: "new",
+  totalMatches: "new",
+  activeChats: "period",
+  pendingVerifications: "now",
+  openReports: "now",
+  likeRate: "period",
+};
 
 const metricIcons: Record<MetricKey, LucideIcon> = {
   totalUsers: Users,
@@ -56,10 +68,11 @@ export function MetricGrid({ initialRange }: { initialRange: AnalyticsRangeQuery
     active: true,
   });
 
-  const summary = useAnalyticsSummary(range);
-  const timeseries = useAnalyticsTimeseries(range);
+  const tz = useViewerTimeZone();
+  const summary = useAnalyticsSummary(range, tz);
+  const timeseries = useAnalyticsTimeseries(range, tz);
 
-  const resolved = resolveRange(range.preset, range.from, range.to);
+  const resolved = resolveRange(range.preset, range.from, range.to, new Date(), tz ?? undefined);
   const comparison = comparisonLabel(resolved);
   // The server may clamp `from` back to the first real row; trust its answer
   // over the requested range so the label matches what is actually drawn.
@@ -68,12 +81,13 @@ export function MetricGrid({ initialRange }: { initialRange: AnalyticsRangeQuery
     : resolved;
   const bucket = timeseries.data?.bucket ?? bucketFor(drawn.from, drawn.to);
   const dataStartsAt = timeseries.data?.dataStartsAt ?? null;
-  const isClamped = Boolean(dataStartsAt && timeseries.data && dataStartsAt >= drawn.from);
+  // "All time" is always clamped to the first row; the filter row already says which day that is.
+  const isClamped = !resolved.allTime && Boolean(dataStartsAt && timeseries.data && dataStartsAt >= drawn.from);
 
   return (
     <div className="flex flex-col gap-3">
       {/* One filter row, above everything it scopes. */}
-      <RangeFilter range={range} onChange={(next) => setRange(() => next)} dataStartsAt={dataStartsAt} />
+      <RangeFilter range={range} onChange={(next) => setRange(() => next)} dataStartsAt={dataStartsAt} timeZone={tz} />
 
       {summary.isPending ? (
         <MetricGridSkeleton />
@@ -97,6 +111,7 @@ export function MetricGrid({ initialRange }: { initialRange: AnalyticsRangeQuery
                   metric={summary.data.metrics[key]}
                   icon={metricIcons[key]}
                   comparison={comparison}
+                  scope={resolved.allTime ? "allTime" : metricScope[key]}
                   format={PERCENT_METRICS.has(key) ? "percent" : "number"}
                 />
               ))}

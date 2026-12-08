@@ -37,6 +37,10 @@ export const metricValueSchema = z.object({
   current: z.number(),
   previous: z.number(),
   changePct: z.number().nullable(),
+  // Queue cards: items that came in during the selected period (the big number is the queue right now).
+  added: z.number().optional(),
+  // Users / Active pets / Matches: the all-time total (the big number is what was added in the period).
+  total: z.number().optional(),
 });
 export type MetricValue = z.infer<typeof metricValueSchema>;
 

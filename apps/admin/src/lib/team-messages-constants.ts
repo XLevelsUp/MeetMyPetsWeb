@@ -15,6 +15,17 @@ export const TEAM_MAX_SCHEDULE_DAYS = 365;
 export const TEAM_AUDIENCES = ["all", "species", "pet", "pets", "no_pet", "people", "place", "nearby"] as const;
 export type TeamAudience = (typeof TEAM_AUDIENCES)[number];
 
+// Composer-only choices the panel turns into a backend audience before sending ("inactive", "birthday_people" → "people"; "birthday_pets", "no_vaccination", "incomplete_profile" → "pets").
+export const COMPOSER_AUDIENCES = [
+  ...TEAM_AUDIENCES,
+  "inactive",
+  "birthday_people",
+  "birthday_pets",
+  "no_vaccination",
+  "incomplete_profile",
+] as const;
+export type ComposerAudience = (typeof COMPOSER_AUDIENCES)[number];
+
 // Staff messages move through the first five; welcome versions are only ever "active" or "retired".
 export const TEAM_STATES = ["scheduled", "sent", "cancelled", "deleted", "failed", "active", "retired"] as const;
 export type TeamState = (typeof TEAM_STATES)[number];
