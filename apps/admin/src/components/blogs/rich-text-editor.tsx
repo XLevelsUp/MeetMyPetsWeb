@@ -220,12 +220,15 @@ export function RichTextEditor({
   onChange,
   onUploadImage,
   labelledBy,
+  minHeightClass = "min-h-96",
 }: {
   id: string;
   initialContent: BlogDoc;
   onChange: (doc: BlogDoc) => void;
   onUploadImage: (file: File) => Promise<string>;
   labelledBy: string;
+  // Empty-editor height; the box still grows with its content.
+  minHeightClass?: string;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -244,7 +247,7 @@ export function RichTextEditor({
         "aria-labelledby": labelledBy,
         "aria-multiline": "true",
         role: "textbox",
-        class: "blog-editor-content min-h-96 px-4 py-3 focus:outline-none",
+        class: `blog-editor-content ${minHeightClass} px-4 py-3 focus:outline-none`,
       },
     },
     onUpdate: ({ editor: current }) => onChange(current.getJSON() as BlogDoc),

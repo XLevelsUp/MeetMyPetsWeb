@@ -96,13 +96,14 @@ export function TimePicker({
           <option value="am">{t.am}</option>
           <option value="pm">{t.pm}</option>
         </select>
-        {clearable && hasDate ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
-            <X className="mr-1 size-3.5" aria-hidden="true" />
-            {t.clear}
-          </Button>
-        ) : null}
       </span>
+      {/* Outside the time group so it wraps to its own line in a narrow column instead of being cut off. */}
+      {clearable && hasDate ? (
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
+          <X className="mr-1 size-3.5" aria-hidden="true" />
+          {t.clear}
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -56,6 +56,9 @@ export const TRUST_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
  */
 export const BLOG_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 
+/** Fundraiser campaigns on meetmypets.app; same as BLOG_ROLES because it reuses the blog image upload. */
+export const FUNDRAISER_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
+
 /** Send, edit and delete "MeetMyPets Team" messages; the backend also refuses support. */
 export const TEAM_MESSAGE_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 

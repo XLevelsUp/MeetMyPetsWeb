@@ -21,6 +21,7 @@ export const AUDIT_TARGET_TYPES = [
   "breed",
   "blog_post",
   "blog_category",
+  "fundraiser",
   "ai_decision",
   // Written by the backend's chat.team_admin_* functions.
   "team_message",
