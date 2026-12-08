@@ -1483,6 +1483,10 @@ export const copy = {
       recipients: {
         title: "Recipients",
         viewAll: "View all",
+      birthday_people: "People's birthdays",
+      birthday_pets: "Pets' birthdays",
+      no_vaccination: "No vaccination certificate",
+      incomplete_profile: "Incomplete pet profiles",
         // {names} {count}
         andMore: "{names} and {count} more",
         sheetTitle: "Who will receive it",
@@ -1577,6 +1581,22 @@ export const copy = {
         sending: "Scheduling…",
       },
       // {time}
+      audienceGroups: { standard: "Standard", smart: "Smart lists (worked out for you)" },
+      emoji: {
+        button: "Emoji",
+        label: "Insert an emoji",
+        groups: {
+          smileys: "Smileys & hands",
+          pets: "Pets & animals",
+          celebrate: "Celebrations",
+          love: "Love",
+          care: "Health & care",
+          food: "Food & water",
+          outdoors: "Outdoors & weather",
+          symbols: "Symbols",
+        },
+        more: "Need another? Type or paste any emoji — on Windows press Win + . (full stop).",
+      },
       scheduledToast: "Scheduled for {time}",
       scheduledToastDetail: "Nobody sees it before then. You can still edit or cancel it from the Scheduled tab.",
       confirm: {
@@ -1587,6 +1607,10 @@ export const copy = {
         reason: "Reason",
         send: "Send now",
         sending: "Sending…",
+        birthday_people: "People whose birthday is on a day you pick",
+        birthday_pets: "Pets whose birthday is on a day you pick",
+        no_vaccination: "Active pets that have never uploaded a vaccination certificate",
+        incomplete_profile: "Active pets whose profile is less than 50%, 75% or 100% complete",
         back: "Back",
       },
       sentToast: "Sent to {pets} and {accounts} without a pet",
@@ -1651,6 +1675,10 @@ export const copy = {
         retired: "Written",
       },
       failedReason: "Why it failed: {reason}",
+        birthdayPeople: "People with a birthday",
+        birthdayPets: "Pets with a birthday",
+        noVaccination: "Pets with no vaccination certificate",
+        incompleteProfile: "Pets with an incomplete profile",
       audienceDetail: {
         species: "{names}",
         pets: "{count} chosen",
@@ -1687,6 +1715,77 @@ export const copy = {
       },
       cancel: {
         title: "Cancel this message?",
+      incompleteProfile: {
+        belowLabel: "Profile completed less than",
+        /** `{percent}` */
+        choice: "{percent}%",
+        title: "These pets will receive it",
+        hint: "Uses the profile completion % the app shows owners. Least complete first. The list is taken when you send or schedule.",
+        /** `{count}` `{percent}` */
+        found: "{count} active pets are less than {percent}% complete.",
+        empty: "No active pet is below that.",
+        /** `{percent}` */
+        percent: "{percent}% complete",
+        /** `{owner}` */
+        owner: "owner {owner}",
+        /** `{count}` */
+        unknown: "{count} active pets have no completion % yet, so they can't be included.",
+        /** `{max}` the backend's limit. */
+        truncated: "Only the {max} least complete are included — the backend accepts at most {max} pets per message. Send again for the rest.",
+        /** For the review card and history. `{percent}` `{count}`. */
+        detail: "Profile under {percent}% · {count} pets",
+        /** Saved in the audit log when the reason box is left empty. `{percent}`. */
+        autoReason: "Reminder to complete pet profiles under {percent}%",
+        tip: "Tip: say what's usually missing (photo, breed, date of birth, bio) so owners know what to add.",
+      },
+      noVaccination: {
+        title: "These pets will receive it",
+        hint: "Active pets with no vaccination certificate uploaded. Pets whose upload is waiting for review, rejected or approved are left out. The list is taken when you send or schedule.",
+        /** `{count}` */
+        found: "{count} active pets have never uploaded a vaccination certificate.",
+        empty: "Every active pet has uploaded a vaccination certificate.",
+        /** `{owner}` */
+        owner: "owner {owner}",
+        /** `{date}` */
+        added: "profile added {date}",
+        /** `{max}` the backend's limit. */
+        truncated: "Only the {max} oldest profiles are included — the backend accepts at most {max} pets per message. Send again for the rest.",
+        /** For the review card and history. `{count}`. */
+        detail: "No vaccination certificate · {count} pets",
+        /** Saved in the audit log when the reason box is left empty. */
+        autoReason: "Reminder to upload a vaccination certificate",
+        tip: "Tip: say in the message where in the app to upload it, so the reminder is easy to act on.",
+      },
+      birthday: {
+        dayLabel: "Birthday on",
+        today: "Today",
+        tomorrow: "Tomorrow",
+        pickDate: "Pick a date",
+        title: "These will receive it",
+        hint: "Matched on day and month of the date of birth, in India time. People born on 29 February are included on 28 February in other years. The list is taken when you send or schedule.",
+        /** `{date}` e.g. "9 December". */
+        on: "Birthdays on {date}",
+        /** `{count}` `{date}` */
+        foundPeople: "{count} people have a birthday on {date}.",
+        foundPets: "{count} pets have a birthday on {date}.",
+        emptyPeople: "No one with a saved date of birth has a birthday that day.",
+        emptyPets: "No active pet with a saved date of birth has a birthday that day.",
+        /** `{age}` */
+        turning: "Turns {age}",
+        estimated: "estimated",
+        estimatedHint: "The owner wasn't sure of the exact date, so this birthday may be off.",
+        /** `{owner}` */
+        owner: "owner {owner}",
+        /** `{max}` the backend's limit. */
+        truncated: "Only the first {max} are included — the backend accepts at most {max} per message. Send again for the rest.",
+        noDob: "Only records with a saved date of birth can be found; many accounts and pets don't have one yet.",
+        /** For the review card and history. `{date}` `{count}`. */
+        detailPeople: "Birthday on {date} · {count} people",
+        detailPets: "Birthday on {date} · {count} pets",
+        /** Saved in the audit log when the reason box is left empty. `{date}`. */
+        autoReasonPeople: "Birthday message to people born on {date}",
+        autoReasonPets: "Birthday message to pets born on {date}",
+      },
         description: "It will never be sent. This can't be undone.",
         confirm: "Cancel sending",
       },

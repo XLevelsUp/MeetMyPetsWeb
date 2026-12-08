@@ -1,5 +1,9 @@
 import {
   Archive,
+  Cake,
+  ClipboardList,
+  PartyPopper,
+  Syringe,
   Radio,
   Ban,
   CalendarClock,
@@ -225,8 +229,21 @@ export const AUDIENCE_TONES: Record<TeamAudience, Tone> = {
 // The composer's "Inactive people" card; it is sent as "people", so history shows the people tone.
 export const INACTIVE_TONE: Tone = { icon: Moon, ...TONES.amber };
 
+// The birthday cards; sent as "people" / "pets", so history shows those tones.
+export const BIRTHDAY_PEOPLE_TONE: Tone = { icon: Cake, ...TONES.rose };
+export const BIRTHDAY_PETS_TONE: Tone = { icon: PartyPopper, ...TONES.violet };
+// "No vaccination certificate"; sent as "pets".
+export const NO_VACCINATION_TONE: Tone = { icon: Syringe, ...TONES.sky };
+// "Incomplete pet profiles"; sent as "pets".
+export const INCOMPLETE_PROFILE_TONE: Tone = { icon: ClipboardList, ...TONES.teal };
+
 export function audienceTone(audience: ComposerAudience): Tone {
-  return audience === "inactive" ? INACTIVE_TONE : AUDIENCE_TONES[audience];
+  if (audience === "inactive") return INACTIVE_TONE;
+  if (audience === "birthday_people") return BIRTHDAY_PEOPLE_TONE;
+  if (audience === "birthday_pets") return BIRTHDAY_PETS_TONE;
+  if (audience === "no_vaccination") return NO_VACCINATION_TONE;
+  if (audience === "incomplete_profile") return INCOMPLETE_PROFILE_TONE;
+  return AUDIENCE_TONES[audience];
 }
 
 // Automatic welcome messages have no audience; they read as neutral system output.

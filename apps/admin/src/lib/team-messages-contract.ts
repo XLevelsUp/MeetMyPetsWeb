@@ -176,6 +176,87 @@ export const inactivePeopleResponseSchema = z.object({
 });
 export type InactivePeopleResponse = z.infer<typeof inactivePeopleResponseSchema>;
 
+// Birthdays: worked out by the panel from date of birth, then sent as "people" or "pets". Days are India dates.
+export const BIRTHDAY_KINDS = ["people", "pets"] as const;
+export type BirthdayKind = (typeof BIRTHDAY_KINDS)[number];
+
+// "today" / "tomorrow" are resolved on the server in India time, so every admin means the same day.
+export const birthdayQuerySchema = z.object({
+  kind: z.enum(BIRTHDAY_KINDS).catch("people"),
+  on: z
+    .union([z.enum(["today", "tomorrow"]), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)])
+    .catch("today"),
+});
+
+export const birthdayEntrySchema = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  // Email for a person, owner name for a pet.
+  detail: z.string().nullable(),
+  born: z.string(),
+  // Age they turn on that day; null when it can't be worked out.
+  turning: z.number().nullable(),
+  // Pets only: the owner guessed the date.
+  estimated: z.boolean(),
+});
+export type BirthdayEntry = z.infer<typeof birthdayEntrySchema>;
+
+// `entries` sorted by name and capped at the backend's 1000 limit; `truncated` says the cap cut some off.
+export const birthdayResponseSchema = z.object({
+  kind: z.enum(BIRTHDAY_KINDS),
+  date: z.string(),
+  total: z.number(),
+  truncated: z.boolean(),
+  entries: z.array(birthdayEntrySchema),
+});
+export type BirthdayResponse = z.infer<typeof birthdayResponseSchema>;
+
+// Active pets that have never uploaded a vaccination certificate (any upload, even pending or rejected, counts as uploaded).
+export const noVaccinationPetSchema = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  owner: z.string().nullable(),
+  addedAt: z.string().nullable(),
+});
+export type NoVaccinationPet = z.infer<typeof noVaccinationPetSchema>;
+
+// `pets` oldest profile first (longest without a certificate), capped at the backend's 1000 limit.
+export const noVaccinationResponseSchema = z.object({
+  total: z.number(),
+  truncated: z.boolean(),
+  pets: z.array(noVaccinationPetSchema),
+});
+export type NoVaccinationResponse = z.infer<typeof noVaccinationResponseSchema>;
+
+// Active pets whose profile_completion_percentage (worked out by the app) is below a chosen cut-off.
+export const INCOMPLETE_THRESHOLDS = [50, 75, 100] as const;
+
+export const incompleteQuerySchema = z.object({
+  below: z.coerce
+    .number()
+    .int()
+    .refine((n) => (INCOMPLETE_THRESHOLDS as readonly number[]).includes(n))
+    .catch(100),
+});
+
+export const incompletePetSchema = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  owner: z.string().nullable(),
+  percent: z.number(),
+});
+export type IncompletePet = z.infer<typeof incompletePetSchema>;
+
+// `pets` least complete first, capped at the backend's 1000 limit; `unknown` = active pets the app has not scored.
+export const incompleteResponseSchema = z.object({
+  below: z.number(),
+  total: z.number(),
+  truncated: z.boolean(),
+  unknown: z.number(),
+  pets: z.array(incompletePetSchema),
+});
+export type IncompleteResponse = z.infer<typeof incompleteResponseSchema>;
+
 export const placeOptionSchema = z.object({ value: z.string(), people: z.number() });
 export type PlaceOption = z.infer<typeof placeOptionSchema>;
 

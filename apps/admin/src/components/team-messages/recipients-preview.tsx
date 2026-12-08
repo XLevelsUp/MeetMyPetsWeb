@@ -27,12 +27,42 @@ export type RecipientPlan = { sources: RecipientSource[]; locationOnly: boolean 
 
 export function planRecipients(
   audience: ComposerAudience,
-  picked: { pet: PickedEntity[]; pets: PickedEntity[]; people: PickedEntity[]; speciesIds: string[]; inactive?: PickedEntity[] },
+  picked: {
+    pet: PickedEntity[];
+    pets: PickedEntity[];
+    people: PickedEntity[];
+    speciesIds: string[];
+    inactive?: PickedEntity[];
+    birthdayPeople?: PickedEntity[];
+    birthdayPets?: PickedEntity[];
+    noVaccination?: PickedEntity[];
+    incompleteProfile?: PickedEntity[];
+  },
   speciesNames: Map<string, string>,
 ): RecipientPlan {
   switch (audience) {
     case "inactive":
       return { locationOnly: false, sources: [{ key: "inactive", title: t.inactivePeople, type: "static", items: picked.inactive ?? [] }] };
+    case "birthday_people":
+      return {
+        locationOnly: false,
+        sources: [{ key: "birthday-people", title: t.birthdayPeople, type: "static", items: picked.birthdayPeople ?? [] }],
+      };
+    case "birthday_pets":
+      return {
+        locationOnly: false,
+        sources: [{ key: "birthday-pets", title: t.birthdayPets, type: "static", items: picked.birthdayPets ?? [] }],
+      };
+    case "no_vaccination":
+      return {
+        locationOnly: false,
+        sources: [{ key: "no-vaccination", title: t.noVaccination, type: "static", items: picked.noVaccination ?? [] }],
+      };
+    case "incomplete_profile":
+      return {
+        locationOnly: false,
+        sources: [{ key: "incomplete-profile", title: t.incompleteProfile, type: "static", items: picked.incompleteProfile ?? [] }],
+      };
     case "all":
       return {
         locationOnly: false,
