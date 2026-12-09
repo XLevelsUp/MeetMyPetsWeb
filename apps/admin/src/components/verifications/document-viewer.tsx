@@ -1,13 +1,14 @@
 "use client";
 
 import { ExternalLink, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { rememberUnlockReason, UnlockReasonForm } from "@/components/verifications/unlock-reason-form";
 import { isImageMime, isPdfMime } from "@/components/verifications/verification-format";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/config/admin";
-import { useCertificateDocument } from "@/hooks/use-verifications";
+import { useCertificateDocument, useUnlockCertificateFile } from "@/hooks/use-verifications";
 
 /**
  * The right half of the review split — the actual uploaded evidence.
@@ -30,6 +31,8 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 5;
 const SCALE_STEP = 0.25;
 
+const PANE = "h-[clamp(24rem,60vh,40rem)]";
+
 export function DocumentViewer({
   certificateId,
   hasDocument,
@@ -40,6 +43,83 @@ export function DocumentViewer({
   mimeType: string | null;
 }) {
   const doc = useCertificateDocument(certificateId, hasDocument);
+
+  if (!hasDocument) {
+    return (
+      <div className={`flex ${PANE} items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground`}>
+        {copy.verifications.review.noDocument}
+      </div>
+    );
+  }
+
+  if (doc.isPending) {
+    return (
+      <div className={`flex ${PANE} flex-col gap-2 rounded-lg border p-3`}>
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-full min-h-48 w-full" />
+        <span className="sr-only">{copy.verifications.review.loading}</span>
+      </div>
+    );
+  }
+
+  if (doc.isError) {
+    return (
+      <div className={`flex ${PANE} flex-col items-center justify-center gap-3 rounded-lg border p-6 text-center`}>
+        <p className="text-sm text-muted-foreground">
+          {copy.verifications.review.documentError}
+        </p>
+        <p className="text-xs text-muted-foreground">{doc.error.message}</p>
+        <Button variant="outline" size="sm" onClick={() => doc.refetch()}>
+          {copy.verifications.review.reload}
+        </Button>
+      </div>
+    );
+  }
+
+  if ("locked" in doc.data) {
+    return <LockedDocument certificateId={certificateId} mimeType={doc.data.mimeType ?? mimeType} />;
+  }
+
+  return <DocumentCanvas url={doc.data.url} mimeType={mimeType} />;
+}
+
+function LockedDocument({ certificateId, mimeType }: { certificateId: string; mimeType: string | null }) {
+  const text = copy.verifications.review.unlock;
+  const unlock = useUnlockCertificateFile(certificateId);
+  const [url, setUrl] = useState<string | null>(null);
+
+  // The unlocked copy lives only in browser memory and is released when the viewer closes.
+  useEffect(() => {
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [url]);
+
+  if (url) return <DocumentCanvas url={url} mimeType={mimeType} />;
+
+  return (
+    <UnlockReasonForm
+      id={`document-${certificateId}`}
+      title={text.title}
+      hint={text.hint}
+      submitLabel={text.show}
+      pendingLabel={text.opening}
+      isPending={unlock.isPending}
+      error={unlock.isError ? unlock.error.message : null}
+      onSubmit={(reason) =>
+        unlock.mutate(reason, {
+          onSuccess: (blob) => {
+            rememberUnlockReason(reason);
+            setUrl(URL.createObjectURL(blob));
+          },
+        })
+      }
+      className={`${PANE} rounded-lg border border-dashed p-6`}
+    />
+  );
+}
+
+function DocumentCanvas({ url, mimeType }: { url: string; mimeType: string | null }) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   // `isDragging` is state, not just the ref, because the cursor style is read
@@ -86,39 +166,6 @@ export function DocumentViewer({
     }
   }
 
-  if (!hasDocument) {
-    return (
-      <div className="flex h-[clamp(24rem,60vh,40rem)] items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-        {copy.verifications.review.noDocument}
-      </div>
-    );
-  }
-
-  if (doc.isPending) {
-    return (
-      <div className="flex h-[clamp(24rem,60vh,40rem)] flex-col gap-2 rounded-lg border p-3">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-full min-h-48 w-full" />
-        <span className="sr-only">{copy.verifications.review.loading}</span>
-      </div>
-    );
-  }
-
-  if (doc.isError) {
-    return (
-      <div className="flex h-[clamp(24rem,60vh,40rem)] flex-col items-center justify-center gap-3 rounded-lg border p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          {copy.verifications.review.documentError}
-        </p>
-        <p className="text-xs text-muted-foreground">{doc.error.message}</p>
-        <Button variant="outline" size="sm" onClick={() => doc.refetch()}>
-          {copy.verifications.review.reload}
-        </Button>
-      </div>
-    );
-  }
-
-  const { url } = doc.data;
   const image = isImageMime(mimeType);
   const pdf = isPdfMime(mimeType);
 

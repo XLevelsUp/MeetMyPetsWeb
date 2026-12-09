@@ -1,11 +1,15 @@
 import "server-only";
 
 import {
+  countByBirthGroup,
   countByBucket,
   PERSON_AGE_BUCKETS,
   personAgeBucket,
   personDobs,
+  type AgeGroupCount,
+  type AgeGroupProfile,
 } from "@/lib/age-demographics";
+import { isEncryptedDataOn, profileLocationColumns } from "@/lib/locked-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createReferenceClient, isSupabaseConfigured } from "@/lib/supabase/reference";
 import {
@@ -249,9 +253,13 @@ export async function fetchAnalyticsSummary(
       .sort((a, b) => b.count - a.count);
   };
 
+  const encrypted = isEncryptedDataOn();
+
   // Age bands for live accounts. Isolated like operations(): a grant problem empties one chart, not the dashboard.
   const peopleByAge = async () => {
     const empty = countByBucket(PERSON_AGE_BUCKETS, [], personAgeBucket);
+    // Encrypted data on: date_of_birth is never read; peopleByAgeGroup fills the chart instead.
+    if (encrypted) return empty;
     try {
       const [accountsRes, profilesRes] = await Promise.all([
         fromRef(TABLES.users).select("id,deleted_at").range(0, 49_999),
@@ -263,6 +271,25 @@ export async function fetchAnalyticsSummary(
         (profilesRes.data ?? []) as { account_id: string; date_of_birth: string | null }[],
       );
       return countByBucket(PERSON_AGE_BUCKETS, dobs, personAgeBucket);
+    } catch {
+      return empty;
+    }
+  };
+
+  // Same chart from the readable helpers (5-year birth group, is_18_plus); undefined when encryption is off.
+  const peopleByAgeGroup = async (): Promise<AgeGroupCount[] | undefined> => {
+    if (!encrypted) return undefined;
+    const empty = countByBirthGroup([], []);
+    try {
+      const [accountsRes, profilesRes] = await Promise.all([
+        fromRef(TABLES.users).select("id,deleted_at").range(0, 49_999),
+        fromRef(TABLES.profiles).select("account_id,is_18_plus,birth_year_group").range(0, 49_999),
+      ]);
+      if (accountsRes.error || profilesRes.error) return empty;
+      return countByBirthGroup(
+        (accountsRes.data ?? []) as { id: string; deleted_at: string | null }[],
+        (profilesRes.data ?? []) as unknown as AgeGroupProfile[],
+      );
     } catch {
       return empty;
     }
@@ -368,6 +395,7 @@ export async function fetchAnalyticsSummary(
       bySpecies,
       ops,
       peopleAges,
+      peopleAgeGroups,
     ] = await Promise.all([
       stockMetric(TABLES.users),
       stockMetric(TABLES.pets, (q) => q.eq("status", "active")),
@@ -383,6 +411,7 @@ export async function fetchAnalyticsSummary(
       speciesBreakdown(),
       operations(),
       peopleByAge(),
+      peopleByAgeGroup(),
     ]);
 
     const metrics: Record<MetricKey, MetricValue> = {
@@ -402,6 +431,7 @@ export async function fetchAnalyticsSummary(
         metrics,
         activePetsBySpecies: bySpecies,
         accountsByAge: peopleAges,
+        ...(peopleAgeGroups ? { accountsByAgeGroup: peopleAgeGroups } : {}),
         operations: ops,
         from: range.from,
         to: range.to,
@@ -523,11 +553,7 @@ export async function fetchLocationBreakdown(): Promise<AnalyticsResult<Location
   try {
     const [accounts, profiles] = await Promise.all([
       readAll<LocationAccountRow>(TABLES.users, "id,deleted_at", "id"),
-      readAll<LocationProfileRow>(
-        TABLES.profiles,
-        "account_id,country,state,city,latitude,longitude",
-        "account_id",
-      ),
+      readAll<LocationProfileRow>(TABLES.profiles, profileLocationColumns(), "account_id"),
     ]);
     return { ok: true, data: await buildLocationBreakdown(accounts, profiles) };
   } catch (error) {

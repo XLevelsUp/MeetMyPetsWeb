@@ -1,4 +1,4 @@
-import { actionLabel, actionTone, targetTypeLabel } from "@/components/audit/audit-format";
+import { actionLabel, actionTone, actorName, targetTypeLabel } from "@/components/audit/audit-format";
 import { copy } from "@/config/admin";
 import type { AuditEntry } from "@/lib/audit-contract";
 import type { CsvColumn } from "@/lib/csv";
@@ -42,6 +42,11 @@ export const ACCOUNT_CSV_COLUMNS: readonly CsvColumn<AccountSummary>[] = [
   { header: "Joined", value: (a) => a.createdAt },
 ];
 
+// Encrypted data on: phones are locked, so the export has no Phone column (backend request).
+export const LOCKED_ACCOUNT_CSV_COLUMNS: readonly CsvColumn<AccountSummary>[] = ACCOUNT_CSV_COLUMNS.filter(
+  (column) => column.header !== "Phone",
+);
+
 export const CERTIFICATE_CSV_COLUMNS: readonly CsvColumn<CertificateSummary>[] = [
   { header: "Certificate ID", value: (r) => r.id },
   { header: "Pet ID", value: (r) => r.petId },
@@ -61,6 +66,12 @@ export const CERTIFICATE_CSV_COLUMNS: readonly CsvColumn<CertificateSummary>[] =
   { header: "Reviewed At", value: (r) => r.reviewedAt ?? "" },
   { header: "Remarks", value: (r) => r.remarks ?? "" },
 ];
+
+// Encrypted data on: the typed details are locked, so the export leaves those columns out (backend request).
+const LOCKED_CERTIFICATE_HEADERS = new Set(["Certificate No.", "Issued By", "Veterinarian", "Clinic"]);
+export const LOCKED_CERTIFICATE_CSV_COLUMNS: readonly CsvColumn<CertificateSummary>[] = CERTIFICATE_CSV_COLUMNS.filter(
+  (column) => !LOCKED_CERTIFICATE_HEADERS.has(column.header),
+);
 
 export const REPORT_CSV_COLUMNS: readonly CsvColumn<ReportSummary>[] = [
   { header: "Report ID", value: (r) => r.id },
@@ -100,7 +111,7 @@ export const TRUST_CSV_COLUMNS: readonly CsvColumn<TrustQueueEntry>[] = [
 // Full audit trail: raw ids and codes beside the readable labels, and metadata as JSON so nothing is lost.
 export const AUDIT_CSV_COLUMNS: readonly CsvColumn<AuditEntry>[] = [
   { header: "When (UTC)", value: (e) => e.createdAt },
-  { header: "Actor email", value: (e) => e.actorEmail },
+  { header: "Actor email", value: (e) => actorName(e) },
   { header: "Actor role", value: (e) => e.actorRole },
   { header: "Actor ID", value: (e) => e.actorId },
   { header: "Action", value: (e) => actionLabel(e.action) },

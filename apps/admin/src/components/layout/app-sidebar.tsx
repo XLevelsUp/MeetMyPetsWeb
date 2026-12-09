@@ -12,6 +12,7 @@ import {
   ScrollText,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Store,
   Users,
   type LucideIcon,
@@ -130,6 +131,20 @@ export function AppSidebar({ role }: { role: AdminRole }) {
       </SidebarContent>
 
       <SidebarFooter>
+        {/* Every role manages their own authenticator phones here. */}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={pathname === "/security"}
+              tooltip={copy.security.nav}
+              render={<Link href="/security" />}
+              onClick={closeOnMobile}
+            >
+              <ShieldCheck />
+              <span>{copy.security.nav}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <div className="px-2 py-1.5 group-data-[collapsible=icon]:hidden">
           <StatusIndicator />
         </div>

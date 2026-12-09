@@ -35,7 +35,9 @@ export function ListToolbar({
   children,
   hasFilters = false,
   onClear,
+  searchPlaceholder = copy.users.searchPlaceholder,
 }: {
+  searchPlaceholder?: string;
   /** Read once — the input owns its value from then on. */
   initialSearch: string;
   onSearchChange: (value: string) => void;
@@ -70,8 +72,8 @@ export function ListToolbar({
         <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={copy.users.searchPlaceholder}
-          aria-label={copy.users.searchPlaceholder}
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
           className="pl-9"
         />
       </div>

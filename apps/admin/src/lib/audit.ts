@@ -75,16 +75,17 @@ export async function writeAuditLog(entry: AuditEntryInput): Promise<AuditResult
   }
 }
 
+// Backend rows (e.g. actor_role 'service' from server jobs) may leave actor or reason empty.
 type AuditRow = {
   id: string;
   created_at: string;
-  actor_id: string;
-  actor_email: string;
-  actor_role: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  actor_role: string | null;
   action: string;
-  target_type: string;
-  target_id: string;
-  reason: string;
+  target_type: string | null;
+  target_id: string | null;
+  reason: string | null;
   metadata: Record<string, unknown> | null;
 };
 
@@ -129,13 +130,13 @@ export async function listAuditLogs(query: AuditQuery): Promise<AuditReadResult<
     const items: AuditEntry[] = ((data ?? []) as AuditRow[]).map((row) => ({
       id: row.id,
       createdAt: row.created_at,
-      actorId: row.actor_id,
-      actorEmail: row.actor_email,
-      actorRole: row.actor_role,
+      actorId: row.actor_id ?? "",
+      actorEmail: row.actor_email ?? "",
+      actorRole: row.actor_role ?? "",
       action: row.action,
-      targetType: row.target_type,
-      targetId: row.target_id,
-      reason: row.reason,
+      targetType: row.target_type ?? "",
+      targetId: row.target_id ?? "",
+      reason: row.reason ?? "",
       metadata: row.metadata ?? {},
     }));
 

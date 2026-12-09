@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { analyticsRangeQuerySchema, type ApiError } from "@/lib/api-contract";
+import { analyticsRangeQuerySchema } from "@/lib/api-contract";
 import { parseTimeZone, resolveRange } from "@/lib/analytics-constants";
 import { fetchAnalyticsSummary } from "@/lib/analytics";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
 import { ANALYTICS_ROLES } from "@/lib/roles";
+import { apiError } from "@/lib/api-errors";
 
 // Touches auth cookies on every hit — never cacheable.
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const session = await requireRole(...ANALYTICS_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: session.reason, message: session.message },
       { status },
     );
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   const tz = parseTimeZone(request.nextUrl.searchParams.get("tz"));
   const result = await fetchAnalyticsSummary(resolveRange(query.preset, query.from, query.to, new Date(), tz), tz);
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500 },
     );

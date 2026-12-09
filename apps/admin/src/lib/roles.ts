@@ -62,6 +62,9 @@ export const TEAM_MESSAGE_ROLES: readonly AdminRole[] = ["super_admin", "moderat
 /** Settings and admin-role management. */
 export const SETTINGS_ROLES: readonly AdminRole[] = ["super_admin"];
 
+// Unlock phone, date of birth and exact location; the backend's admin-decrypt refuses everyone else.
+export const PERSONAL_DATA_UNLOCK_ROLES: readonly AdminRole[] = ["super_admin"];
+
 /**
  * Per-action allowlists for the moderation surface. Viewing is separate
  * (USERS_VIEW_ROLES) — support can see who a user is without being able to

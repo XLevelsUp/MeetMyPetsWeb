@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { listAuditLogs } from "@/lib/audit";
 import { auditQuerySchema } from "@/lib/audit-contract";
 import { requireRole } from "@/lib/dal";
 import { AUDIT_ROLES } from "@/lib/roles";
+import { apiError } from "@/lib/api-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   const session = await requireRole(...AUDIT_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: session.reason, message: session.message },
       { status },
     );
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
 
   const result = await listAuditLogs(query);
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500 },
     );

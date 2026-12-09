@@ -49,6 +49,8 @@ export const accountSummarySchema = z.object({
   petCount: z.number().int().min(0),
   /** Highest-precedence active restriction, or null. */
   restriction: restrictionSchema.nullable(),
+  // True when the number exists only encrypted; `phone` is then null and a super admin can unlock it.
+  phoneLocked: z.boolean().default(false),
 });
 export type AccountSummary = z.infer<typeof accountSummarySchema>;
 
@@ -109,7 +111,12 @@ export const accountDetailSchema = accountSummarySchema.extend({
 });
 export type AccountDetail = z.infer<typeof accountDetailSchema>;
 
-export const accountsResponseSchema = paginated(accountSummarySchema);
+// `phoneLocked` on the page: the CSV then leaves out the Phone column it can no longer fill.
+export const accountsResponseSchema = paginated(accountSummarySchema).extend({
+  phoneLocked: z.boolean().default(false),
+});
+
+export const unlockedPhoneSchema = z.object({ phone: z.string().nullable() });
 export type AccountsResponse = z.infer<typeof accountsResponseSchema>;
 
 export const petsResponseSchema = paginated(petSummarySchema);

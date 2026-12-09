@@ -123,7 +123,7 @@ export function MetricGrid({ initialRange }: { initialRange: AnalyticsRangeQuery
             <SpeciesBreakdown data={summary.data.activePetsBySpecies} />
             <PetOwnershipChart ops={summary.data.operations} />
             <DeviceChart ops={summary.data.operations} />
-            <PeopleAgeChart data={summary.data.accountsByAge} />
+            <PeopleAgeChart data={summary.data.accountsByAge} groups={summary.data.accountsByAgeGroup} />
           </div>
         </>
       )}

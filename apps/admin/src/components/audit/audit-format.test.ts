@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { actionLabel, actionTone, isTeamAction } from "@/components/audit/audit-format";
+import { actionLabel, actionTone, actorName, actorRoleLabel, isTeamAction } from "@/components/audit/audit-format";
+
+describe("unlocking private data in the audit log", () => {
+  it("labels the backend's two unlock actions and gives them their own colour", () => {
+    expect(actionLabel("open_certificate_file")).toBe("Certificate document opened");
+    expect(actionLabel("decrypt_data")).toBe("Private data unlocked");
+    expect(actionTone("open_certificate_file")).toBe("sensitive");
+    expect(actionTone("decrypt_data")).toBe("sensitive");
+    expect(actionLabel("mfa.reset")).toBe("Two-step login reset");
+  });
+
+  it("names backend jobs as the system rather than a blank admin", () => {
+    expect(actorName({ actorEmail: "", actorRole: "service" })).toBe("System (automatic)");
+    expect(actorName({ actorEmail: "mod@x.dev", actorRole: "moderator" })).toBe("mod@x.dev");
+    expect(actorName({ actorEmail: "", actorRole: "moderator" })).toBe("Unknown");
+    expect(actorRoleLabel("super_admin")).toBe("Super admin");
+    expect(actorRoleLabel("future_role")).toBe("future_role");
+  });
+});
 
 describe("Team message rows in the audit log", () => {
   it("labels and colours the two actions seen on Staging", () => {

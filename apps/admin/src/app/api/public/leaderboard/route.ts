@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { fetchLeaderboard } from "@/lib/public-leaderboard";
+import { apiError } from "@/lib/api-errors";
 
 /**
  * Public leaderboard for the marketing site. The second unauthenticated route
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
   const result = await fetchLeaderboard();
 
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500, headers },
     );

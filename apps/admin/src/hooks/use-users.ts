@@ -16,6 +16,7 @@ import {
   type AccountsQuery,
   type PetActionRequest,
   type PetsQuery,
+  unlockedPhoneSchema,
 } from "@/lib/users-contract";
 
 /**
@@ -104,6 +105,24 @@ export function useAccountDetail(id: string) {
     queryKey: ["users", "account", id],
     queryFn: () => fetchJson(`/api/v1/admin/users/${id}`, accountDetailSchema),
     staleTime: 15_000,
+  });
+}
+
+// Super admin only; each call writes one audit row on the backend, so it runs only when asked.
+export function useUnlockPhone(accountId: string) {
+  return useMutation({
+    mutationFn: async (reason: string) => {
+      const res = await fetch(`/api/v1/admin/users/${accountId}/phone`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        await throwApiError(res);
+      }
+      return unlockedPhoneSchema.parse(await res.json());
+    },
   });
 }
 

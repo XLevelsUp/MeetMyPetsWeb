@@ -190,7 +190,7 @@ function useDebounced<T>(value: T, ms: number): T {
   return debounced;
 }
 
-export function TeamComposer() {
+export function TeamComposer({ hiddenAudiences = [] }: { hiddenAudiences?: readonly ComposerAudience[] }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -366,7 +366,7 @@ export function TeamComposer() {
         {/* A dropdown, not a card per audience: thirteen cards took most of the screen. */}
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="team-audience">{c.audienceLabel}</Label>
-          <AudienceSelect value={audience} onChange={setAudience} />
+          <AudienceSelect value={audience} onChange={setAudience} hidden={hiddenAudiences} />
         </div>
 
         {audience === "species" ? (
