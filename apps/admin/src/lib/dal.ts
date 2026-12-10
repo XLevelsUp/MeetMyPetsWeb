@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
+import { hasCompletedMfa, isMfaRequired, MFA_REQUIRED_MESSAGE } from "@/lib/mfa-switch";
 import { isAdminRole, type AdminRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,14 +23,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export type SessionResult =
   | { ok: true; userId: string; email: string; role: AdminRole }
-  | { ok: false; reason: "unauthenticated" | "forbidden"; message: string };
+  | { ok: false; reason: "unauthenticated" | "forbidden" | "mfa_required"; message: string };
 
-/**
- * Server-verified session + role. `auth.getUser()` round-trips to Supabase —
- * deliberately NOT `getSession()`, which trusts the cookie unverified.
- * React.cache dedupes across layout + page + handlers within one request.
- */
-export const verifySession = cache(async (): Promise<SessionResult> => {
+// Signed-in admin, checked against Supabase; `requireMfa` adds the two-step check when the switch is ON.
+async function loadSession(requireMfa: boolean): Promise<SessionResult> {
   try {
     const supabase = await createClient();
     const {
@@ -56,6 +53,14 @@ export const verifySession = cache(async (): Promise<SessionResult> => {
       };
     }
 
+    // The assurance level lives in the verified access token, not on the user record.
+    if (requireMfa && isMfaRequired()) {
+      const { data } = await supabase.auth.getClaims();
+      if (!hasCompletedMfa(data?.claims)) {
+        return { ok: false, reason: "mfa_required", message: MFA_REQUIRED_MESSAGE };
+      }
+    }
+
     return { ok: true, userId: user.id, email: user.email ?? "", role };
   } catch {
     // Network failure talking to Supabase Auth — treat as unauthenticated
@@ -66,7 +71,17 @@ export const verifySession = cache(async (): Promise<SessionResult> => {
       message: "Could not verify the session.",
     };
   }
-});
+}
+
+/**
+ * Server-verified session + role (+ two-step login when switched on).
+ * `auth.getUser()` round-trips to Supabase — deliberately NOT `getSession()`,
+ * which trusts the cookie unverified. React.cache dedupes per request.
+ */
+export const verifySession = cache(async (): Promise<SessionResult> => loadSession(true));
+
+// For the two-step screens only: a password-signed-in admin who has not entered the code yet.
+export const verifyPasswordSession = cache(async (): Promise<SessionResult> => loadSession(false));
 
 /**
  * Session + role allowlist in one call. `forbidden` covers both "not an

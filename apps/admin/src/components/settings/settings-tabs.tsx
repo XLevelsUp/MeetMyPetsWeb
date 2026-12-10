@@ -1,8 +1,9 @@
 "use client";
 
-import { FileCog, ListTree, PawPrint } from "lucide-react";
+import { FileCog, ListTree, PawPrint, ShieldCheck } from "lucide-react";
 
 import { BreedsTable } from "@/components/settings/breeds-table";
+import { StaffMfaTable } from "@/components/settings/staff-mfa-table";
 import { SpeciesTable } from "@/components/settings/species-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,6 +29,10 @@ export function SettingsTabs() {
           <ListTree className="text-violet-600 dark:text-violet-400" aria-hidden="true" />
           {copy.settings.tabs.breeds}
         </TabsTrigger>
+        <TabsTrigger value="mfa" className="px-3">
+          <ShieldCheck className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+          {copy.settings.tabs.mfa}
+        </TabsTrigger>
         <TabsTrigger value="schemas" className="px-3">
           <FileCog className="text-slate-500" aria-hidden="true" />
           {copy.settings.tabs.schemas}
@@ -43,6 +48,10 @@ export function SettingsTabs() {
 
       <TabsContent value="breeds">
         <BreedsTable />
+      </TabsContent>
+
+      <TabsContent value="mfa">
+        <StaffMfaTable />
       </TabsContent>
 
       <TabsContent value="schemas">

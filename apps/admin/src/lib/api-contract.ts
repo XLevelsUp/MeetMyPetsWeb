@@ -84,6 +84,17 @@ export const analyticsSummarySchema = z.object({
   activePetsBySpecies: z.array(speciesCountSchema),
   // `.default([])` so an older server response still parses during a deploy.
   accountsByAge: z.array(personAgeCountSchema).default([]),
+  // Set instead of accountsByAge when birth dates are encrypted: 5-year birth groups shown as age ranges.
+  accountsByAgeGroup: z
+    .array(
+      z.object({
+        key: z.string(),
+        minAge: z.number().int().nullable(),
+        maxAge: z.number().int().nullable(),
+        count: z.number().int().min(0),
+      }),
+    )
+    .optional(),
   operations: operationsSchema,
   /** The window the deltas were computed over, echoed for the card labels. */
   from: z.string(),

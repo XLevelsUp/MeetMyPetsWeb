@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, Clock, Minus, X } from "lucide-react";
+import { Check, Clock, Lock, Minus, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { DecideDialog } from "@/components/verifications/decide-dialog";
 import { DocumentViewer } from "@/components/verifications/document-viewer";
+import { rememberUnlockReason, UnlockReasonForm } from "@/components/verifications/unlock-reason-form";
 import { CertificateStatusBadge, CertificateTypeBadge } from "@/components/verifications/verification-badges";
 import {
   formatDate,
@@ -19,9 +20,9 @@ import { Spinner } from "@/components/shared/spinner";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/config/admin";
 import { useReviewShortcuts } from "@/hooks/use-review-shortcuts";
-import { useDecideCertificate } from "@/hooks/use-verifications";
+import { useDecideCertificate, useUnlockCertificateDetails } from "@/hooks/use-verifications";
 import type { RejectionReason } from "@/lib/certificate-constants";
-import type { CertificateSummary } from "@/lib/verifications-contract";
+import type { CertificateSummary, UnlockedDetails } from "@/lib/verifications-contract";
 
 /** A boxed set of related claims; `alert` (expired or nearly) and `warn` (expiring soon) tint the box. */
 function ClaimGroup({
@@ -78,17 +79,24 @@ function Claim({
   value,
   flag,
   flagTone = "alert",
+  locked = false,
 }: {
   label: string;
   value: string | null;
   flag?: string;
   flagTone?: "alert" | "warn" | "info";
+  locked?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="break-words text-sm">
-        {value?.trim() ? (
+        {locked ? (
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
+            <Lock className="size-3.5" aria-hidden="true" />
+            {copy.verifications.review.locked}
+          </span>
+        ) : value?.trim() ? (
           <>
             {value}
             {flag ? (
@@ -115,6 +123,40 @@ function Claim({
   );
 }
 
+// The reason box under the claims while number/vet/clinic/notes are still locked.
+function LockedDetails({
+  certificateId,
+  onUnlocked,
+}: {
+  certificateId: string;
+  onUnlocked: (details: UnlockedDetails) => void;
+}) {
+  const text = copy.verifications.review.unlockDetails;
+  const unlock = useUnlockCertificateDetails(certificateId);
+
+  return (
+    <UnlockReasonForm
+      id={`details-${certificateId}`}
+      title={text.title}
+      hint={text.hint}
+      submitLabel={text.button}
+      pendingLabel={text.unlocking}
+      isPending={unlock.isPending}
+      error={unlock.isError ? unlock.error.message : null}
+      onSubmit={(reason) =>
+        unlock.mutate(reason, {
+          onSuccess: (details) => {
+            rememberUnlockReason(reason);
+            onUnlocked(details);
+          },
+        })
+      }
+      compact
+      className="rounded-lg border border-dashed px-3 py-3"
+    />
+  );
+}
+
 /**
  * The review surface: the owner's claims on the left, their document on the
  * right, and the two decisions.
@@ -131,6 +173,7 @@ export function ReviewPane({
   onDecided: () => void;
 }) {
   const [dialog, setDialog] = useState<"approve" | "reject" | null>(null);
+  const [unlocked, setUnlocked] = useState<{ id: string; details: UnlockedDetails } | null>(null);
   const decide = useDecideCertificate();
   const review = copy.verifications.review;
 
@@ -161,7 +204,10 @@ export function ReviewPane({
     onDecided();
   }
 
-  const { claims } = certificate;
+  // Unlocked details apply only to the certificate they were unlocked for, and are dropped when the reviewer moves on.
+  const shown = unlocked?.id === certificate.id ? unlocked.details : null;
+  const detailsLocked = certificate.detailsLocked && !shown;
+  const claims = shown ? { ...certificate.claims, ...shown } : certificate.claims;
   const expiryFlag = expiryNote(claims.expiresAt) ?? undefined;
   const expiry = expiryState(claims.expiresAt);
   const waiting = certificate.status === "pending" ? waitingNote(certificate.createdAt) : null;
@@ -220,7 +266,7 @@ export function ReviewPane({
           {/* Countdown scale: red once lapsed or within DAY_THRESHOLDS.countdown.red, amber within .amber, else neutral. */}
           <ClaimGroup tone={expiry === "past" || expiry === "red" ? "alert" : expiry === "amber" ? "warn" : undefined}>
             <Claim label="Title" value={claims.title} />
-            <Claim label="Certificate no." value={claims.certificateNumber} />
+            <Claim label="Certificate no." value={claims.certificateNumber} locked={detailsLocked} />
             <Claim label="Issued on" value={formatDate(claims.issuedAt)} />
             <Claim
               label="Expires"
@@ -229,10 +275,18 @@ export function ReviewPane({
               flagTone={expiry === "past" || expiry === "red" ? "alert" : expiry === "amber" ? "warn" : "info"}
             />
             <Claim label="Next due" value={formatDate(claims.nextDueAt)} />
-            <Claim label="Issued by" value={claims.issuedBy} />
-            <Claim label="Veterinarian" value={claims.veterinarian} />
-            <Claim label="Clinic" value={claims.clinicName} />
+            <Claim label="Issued by" value={claims.issuedBy} locked={detailsLocked} />
+            <Claim label="Veterinarian" value={claims.veterinarian} locked={detailsLocked} />
+            <Claim label="Clinic" value={claims.clinicName} locked={detailsLocked} />
           </ClaimGroup>
+
+          {detailsLocked ? (
+            <LockedDetails
+              key={certificate.id}
+              certificateId={certificate.id}
+              onUnlocked={(details) => setUnlocked({ id: certificate.id, details })}
+            />
+          ) : null}
 
 
           {claims.notes?.trim() ? (

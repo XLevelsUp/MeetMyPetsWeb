@@ -25,6 +25,8 @@ export const AUDIT_TARGET_TYPES = [
   "ai_decision",
   // Written by the backend's chat.team_admin_* functions.
   "team_message",
+  // admin-decrypt on chat text.
+  "conversation",
 ] as const;
 
 export const auditEntrySchema = z.object({

@@ -9,6 +9,8 @@ import { AuditFilters } from "@/components/audit/audit-filters";
 import {
   actionLabel,
   actionTone,
+  actorName,
+  actorRoleLabel,
   isTeamAction,
   formatWhen,
   targetTypeLabel,
@@ -113,9 +115,9 @@ export function AuditTable({ initialTargetId }: { initialTargetId?: string }) {
                         {formatWhen(entry.createdAt)}
                       </TableCell>
                       <TableCell>
-                        <span className="block text-sm">{entry.actorEmail}</span>
+                        <span className="block text-sm">{actorName(entry)}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {entry.actorRole}
+                          {actorRoleLabel(entry.actorRole)}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -128,7 +130,8 @@ export function AuditTable({ initialTargetId }: { initialTargetId?: string }) {
                         </span>
                       </TableCell>
                       <TableCell>
-                        {entry.targetType === "account" ? (
+                        {/* mfa.reset targets a staff login id, which has no Users page. */}
+                        {entry.targetType === "account" && entry.action !== "mfa.reset" ? (
                           <Link
                             href={`/users/${entry.targetId}`}
                             className="text-sm underline-offset-4 hover:underline"

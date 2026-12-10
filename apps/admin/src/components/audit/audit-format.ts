@@ -46,7 +46,7 @@ function teamActionTone(action: string): AuditTone {
   return "message";
 }
 
-export type AuditTone = "restrict" | "restore" | "caution" | "content" | "message" | "neutral";
+export type AuditTone = "restrict" | "restore" | "caution" | "content" | "message" | "sensitive" | "neutral";
 
 // Every action must pick a colour: typed against AuditAction, so a new action fails to compile until it does.
 const ACTION_TONES: Record<AuditAction, AuditTone> = {
@@ -81,6 +81,9 @@ const ACTION_TONES: Record<AuditAction, AuditTone> = {
   "ai_decision.reject": "restrict",
   "team_message.send": "message",
   "team_message.schedule": "message",
+  decrypt_data: "sensitive",
+  open_certificate_file: "sensitive",
+  "mfa.reset": "caution",
 };
 
 /** Colour group for an action; an unknown action from a newer build reads as neutral (Team ones by their verb). */
@@ -96,6 +99,9 @@ export const TONE_CLASSES: Record<AuditTone, string> = {
   content: "border-trust/25 bg-trust-soft text-trust-fg",
   // Sky, the hue Team messages already use for reaching users (Scheduled badge, pets, "later").
   message: "border-sky-300/70 bg-sky-50 text-sky-800 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-300",
+  // Violet, used nowhere else, so every look at private data stands out in the log.
+  sensitive:
+    "border-violet-300/70 bg-violet-50 text-violet-800 dark:border-violet-700/60 dark:bg-violet-950/40 dark:text-violet-300",
   neutral: "border-border bg-muted text-muted-foreground",
 };
 
@@ -106,10 +112,21 @@ export const TONE_DOT: Record<AuditTone, string> = {
   caution: "bg-waiting",
   content: "bg-trust",
   message: "bg-sky-500",
+  sensitive: "bg-violet-500",
   neutral: "bg-muted-foreground",
 };
 
-export const TONE_ORDER: readonly AuditTone[] = ["restrict", "restore", "caution", "content", "message", "neutral"];
+export const TONE_ORDER: readonly AuditTone[] = ["restrict", "restore", "caution", "content", "message", "sensitive", "neutral"];
+
+// Who did it: backend jobs write actor_role 'service' with no person behind them.
+export function actorName(entry: { actorEmail: string; actorRole: string }): string {
+  if (entry.actorRole === "service") return copy.audit.systemActor;
+  return entry.actorEmail || copy.audit.unknownActor;
+}
+
+export function actorRoleLabel(role: string): string {
+  return (copy.audit.roleLabels as Record<string, string>)[role] ?? role;
+}
 
 /** Readable target type ("Certificate"), falling back to the raw value for one this build does not know. */
 export function targetTypeLabel(targetType: string): string {

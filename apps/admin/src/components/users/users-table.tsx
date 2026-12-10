@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, ChevronRight, CircleCheck, CirclePause, PawPrint } from "lucide-react";
+import { Ban, ChevronRight, CircleCheck, CirclePause, Lock, PawPrint } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, type MouseEvent } from "react";
@@ -10,7 +10,7 @@ import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
 import { FetchingOverlay } from "@/components/shared/fetching-overlay";
 import { SortableHead } from "@/components/shared/sortable-head";
-import { ACCOUNT_CSV_COLUMNS } from "@/components/users/csv-columns";
+import { ACCOUNT_CSV_COLUMNS, LOCKED_ACCOUNT_CSV_COLUMNS } from "@/components/users/csv-columns";
 import { AccountFilters } from "@/components/users/account-filters";
 import { EmptyState } from "@/components/users/list-empty-state";
 import { ListToolbar } from "@/components/users/list-toolbar";
@@ -121,6 +121,7 @@ export function UsersTable({
         statusOptions={ACCOUNT_STATUS_FILTERS}
         hasFilters={hasFilters}
         onClear={clearFilters}
+        searchPlaceholder={accounts.data?.phoneLocked ? copy.users.searchPlaceholderLocked : copy.users.searchPlaceholder}
       >
         <AccountFilters query={query} onChange={applyFilters} />
         <ExportCsvButton
@@ -128,7 +129,7 @@ export function UsersTable({
           query={query}
           filenamePrefix="users"
           parse={(json) => accountsResponseSchema.parse(json)}
-          columns={ACCOUNT_CSV_COLUMNS}
+          columns={accounts.data?.phoneLocked ? LOCKED_ACCOUNT_CSV_COLUMNS : ACCOUNT_CSV_COLUMNS}
         />
       </ListToolbar>
 
@@ -270,6 +271,11 @@ export function UsersTable({
                         <span className="block">{account.email || copy.dashboard.noData}</span>
                         {account.phone ? (
                           <span className="block text-xs">{account.phone}</span>
+                        ) : account.phoneLocked ? (
+                          <span className="inline-flex items-center gap-1 text-xs">
+                            <Lock className="size-3" aria-hidden="true" />
+                            {copy.users.phoneLocked}
+                          </span>
                         ) : null}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
