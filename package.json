@@ -8,8 +8,10 @@
   "scripts": {
     "dev:marketing": "npm run dev --workspace apps/marketing",
     "dev:admin": "npm run dev --workspace apps/admin",
+    "dev:business": "npm run dev --workspace apps/business",
     "build:marketing": "npm run build --workspace apps/marketing",
     "build:admin": "npm run build --workspace apps/admin",
+    "build:business": "npm run build --workspace apps/business",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"

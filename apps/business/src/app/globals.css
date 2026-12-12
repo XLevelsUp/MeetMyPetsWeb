@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+/* Spots tokens (Spots Brand & Style Guidelines). Confirmed: primary #4056F4, light canvas #FFFAFA,
+   dark canvas #212738, Bricolage Grotesque + Nunito Sans. Never mix the consumer MeetMyPets coral palette in here.
+   Contrast (WCAG AA, computed):
+     white on #4056F4 = 5.45:1 ok · #4056F4 on #FFFAFA = 5.3:1 ok · #4056F4 on #212738 = 2.7:1 fails, so dark-mode
+     blue TEXT uses --primary-text #9AA8FF (6.7:1); buttons keep the #4056F4 fill with white text in both themes.
+     Guideline secondary text #737B8F is 4.1:1 on #FFFAFA (fails for small text), so it is tuned to #646B7E (5.1:1). */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
+
+  /* Fixed Spots blue for the logo: business pages re-colour --primary, never the Spots mark. */
+  --color-petspots: #4056f4;
+  --color-petspots-text: var(--petspots-text);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
+  --color-on-primary: #ffffff;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-raised: var(--surface-raised);
+  --color-selected: var(--selected);
+
+  --color-ink: var(--text);
+  --color-ink-muted: var(--text-muted);
+  --color-ink-faint: var(--text-faint);
+  --color-line: var(--line);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
+
+  --radius-sm: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+
+  --shadow-layer: 0 1px 2px rgb(33 39 56 / 0.06), 0 12px 32px -16px rgb(33 39 56 / 0.18);
+
+  /* Display title 28–32px band from the guidelines, stretched for the landing hero: 32px @375 -> 52px @1280+. */
+  --text-hero: clamp(2rem, 1.48rem + 2.2vw, 3.25rem);
+  --text-hero--line-height: 1.12;
+  /* Section heading 24px @375 -> 32px @1280+. */
+  --text-section: clamp(1.5rem, 1.29rem + 0.9vw, 2rem);
+  --text-section--line-height: 1.2;
+}
+
+:root {
+  --primary: #4056f4;
+  --primary-hover: #2f43d9;
+  --primary-text: #4056f4;
+  --petspots-text: #4056f4;
+
+  --canvas: #fffafa;
+  --surface: #ffffff;
+  --surface-subtle: #f6f7fb;
+  --surface-raised: #ffffff;
+  --selected: #eef0ff;
+
+  --text: #212738;
+  --text-muted: #646b7e;
+  --text-faint: #9aa1b2;
+  --line: #e7e9f0;
+
+  --success: #168653;
+  --warning: #a9680a;
+  --error: #d9364f;
+  --info: #315fcb;
+
+  color-scheme: light;
+}
+
+/* Dark theme follows the device setting; `.light` / `.dark` on <html> can force one later. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --primary-hover: #5468ff;
+    --primary-text: #9aa8ff;
+    --petspots-text: #9aa8ff;
+    --canvas: #212738;
+    --surface: #293247;
+    --surface-subtle: #262e42;
+    --surface-raised: #303b53;
+    --selected: #343f70;
+    --text: #f6f7fc;
+    --text-muted: #b0b8ca;
+    --text-faint: #8993a9;
+    --line: #3a455d;
+    --success: #48c78e;
+    --warning: #f2bd58;
+    --error: #ff7185;
+    --info: #82a6ff;
+    color-scheme: dark;
+  }
+}
+
+.dark {
+  --primary-hover: #5468ff;
+  --primary-text: #9aa8ff;
+  --petspots-text: #9aa8ff;
+  --canvas: #212738;
+  --surface: #293247;
+  --surface-subtle: #262e42;
+  --surface-raised: #303b53;
+  --selected: #343f70;
+  --text: #f6f7fc;
+  --text-muted: #b0b8ca;
+  --text-faint: #8993a9;
+  --line: #3a455d;
+  --success: #48c78e;
+  --warning: #f2bd58;
+  --error: #ff7185;
+  --info: #82a6ff;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    line-height: 1.5;
+    font-synthesis-weight: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary-text);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Form motion: a tick pops in, each step slides in, the finish gets confetti. Off for reduced motion. */
+@keyframes pop-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes step-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(720deg); opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+}
