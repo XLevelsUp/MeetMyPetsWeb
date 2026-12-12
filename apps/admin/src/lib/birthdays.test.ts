@@ -1,9 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/reference", () => ({ isSupabaseConfigured: () => true }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => {
+    throw new Error("the database must not be read");
+  },
+}));
 
-import { isBirthdayOn, resolveBirthdayDay, turningAge } from "@/lib/birthdays";
+import { isBirthdayOn, listBirthdays, resolveBirthdayDay, turningAge } from "@/lib/birthdays";
 import { birthdayQuerySchema } from "@/lib/team-messages-contract";
+
+describe("people's birthdays with encrypted birth dates", () => {
+  it("refuses without reading any birth date", async () => {
+    vi.stubEnv("ADMIN_ENCRYPTED_DATA", "true");
+    const result = await listBirthdays("people", "today");
+    vi.unstubAllEnvs();
+    expect(result).toMatchObject({ ok: false, reason: "unavailable", code: "birthdays_locked" });
+  });
+});
 
 describe("resolveBirthdayDay", () => {
   it("uses the India date, not the UTC one", () => {

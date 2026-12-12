@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
   Flag,
+  HandHeart,
   LayoutDashboard,
   Megaphone,
   Newspaper,
@@ -12,6 +13,7 @@ import {
   ScrollText,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Store,
   Users,
   type LucideIcon,
@@ -48,6 +50,7 @@ const icons: Record<(typeof adminNav)[number]["icon"], LucideIcon> = {
   "shield-alert": ShieldAlert,
   store: Store,
   newspaper: Newspaper,
+  "hand-heart": HandHeart,
   megaphone: Megaphone,
   "scroll-text": ScrollText,
   settings: Settings,
@@ -130,6 +133,20 @@ export function AppSidebar({ role }: { role: AdminRole }) {
       </SidebarContent>
 
       <SidebarFooter>
+        {/* Every role manages their own authenticator phones here. */}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={pathname === "/security"}
+              tooltip={copy.security.nav}
+              render={<Link href="/security" />}
+              onClick={closeOnMobile}
+            >
+              <ShieldCheck />
+              <span>{copy.security.nav}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <div className="px-2 py-1.5 group-data-[collapsible=icon]:hidden">
           <StatusIndicator />
         </div>

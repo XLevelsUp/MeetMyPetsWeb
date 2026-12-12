@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
 import { VERIFICATION_ROLES } from "@/lib/roles";
 import { listCertificates } from "@/lib/verifications";
 import { certificatesQuerySchema } from "@/lib/verifications-contract";
+import { apiError } from "@/lib/api-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const session = await requireRole(...VERIFICATION_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: session.reason, message: session.message },
       { status },
     );
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const query = searchParamsToQuery(certificatesQuerySchema, request.nextUrl.searchParams);
   const result = await listCertificates(query);
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500 },
     );

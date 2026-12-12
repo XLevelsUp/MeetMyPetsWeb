@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { fetchVipCount } from "@/lib/public-stats";
+import { apiError } from "@/lib/api-errors";
 
 /**
  * One of two unauthenticated routes in this app (see also
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
   const result = await fetchVipCount();
 
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500, headers },
     );

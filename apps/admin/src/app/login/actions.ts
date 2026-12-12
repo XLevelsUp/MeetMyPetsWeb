@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { copy } from "@/config/admin";
+import { isMfaRequired } from "@/lib/mfa-switch";
 import { isAdminRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -57,12 +58,19 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   // Valid credentials but no admin role: an ordinary app user. End the
   // session immediately so the admin origin never holds their cookie.
   if (!isAdminRole(data.user.app_metadata?.role)) {
-    await supabase.auth.signOut();
+    // "local": end only this browser's session; the default "global" would also sign them out of the mobile app.
+    await supabase.auth.signOut({ scope: "local" });
     return {
       ok: false,
       reason: "not-admin",
       message: copy.login.errors["not-admin"],
     };
+  }
+
+  // Two-step login on: set up an authenticator the first time, otherwise enter the code.
+  if (isMfaRequired()) {
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    redirect((factors?.totp ?? []).length > 0 ? "/login/mfa" : "/login/mfa/setup");
   }
 
   // redirect() throws NEXT_REDIRECT — must not be inside a try/catch.
@@ -71,6 +79,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // "local": sign out of the admin panel in this browser only; admins share Auth with the mobile app, which must stay signed in.
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
 }

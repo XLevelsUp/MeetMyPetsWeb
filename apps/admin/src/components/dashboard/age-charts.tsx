@@ -11,7 +11,44 @@ const c = copy.dashboard.charts;
 const PEOPLE_RAMP = ["#c7d2fe", "#a5b4fc", "#818cf8", "#6366f1", "#4338ca", "#312e81"];
 const UNKNOWN = "#94a3b8";
 
-export function PeopleAgeChart({ data }: { data: AnalyticsSummaryResponse["accountsByAge"] }) {
+type AgeGroup = NonNullable<AnalyticsSummaryResponse["accountsByAgeGroup"]>[number];
+
+function groupLabel(group: AgeGroup): string {
+  if (group.key === "under18") return c.peopleAges.under18;
+  if (group.key === "unknown") return c.peopleAges.unknown;
+  if (group.maxAge === null) return `${group.minAge}+`;
+  return `${group.minAge}–${group.maxAge}`;
+}
+
+export function PeopleAgeChart({
+  data,
+  groups,
+}: {
+  data: AnalyticsSummaryResponse["accountsByAge"];
+  groups?: AnalyticsSummaryResponse["accountsByAgeGroup"];
+}) {
+  // Encrypted birth dates: bars follow the backend's 5-year birth groups, so every person sits in exactly one bar.
+  if (groups) {
+    const ramp = groups.filter((g) => g.key !== "unknown");
+    return (
+      <CategoryChart
+        chartId="people-age"
+        title={c.peopleAgeTitle}
+        description={c.peopleAgeGroupDescription}
+        unit={c.unitAccounts}
+        defaultType="bar"
+        items={groups.map((group) => ({
+          label: groupLabel(group),
+          count: group.count,
+          color:
+            group.key === "unknown"
+              ? UNKNOWN
+              : PEOPLE_RAMP[Math.min(PEOPLE_RAMP.length - 1, Math.floor((ramp.indexOf(group) * PEOPLE_RAMP.length) / Math.max(ramp.length, 1)))],
+        }))}
+      />
+    );
+  }
+
   return (
     <CategoryChart
       chartId="people-age"

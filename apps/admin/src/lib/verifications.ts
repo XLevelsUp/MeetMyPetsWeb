@@ -11,6 +11,7 @@ import type {
   RejectionReason,
 } from "@/lib/certificate-constants";
 import { DAY_THRESHOLDS } from "@/lib/day-thresholds";
+import { isEncryptedDataOn } from "@/lib/locked-data";
 import type {
   CertificateSummary,
   CertificatesQuery,
@@ -90,19 +91,24 @@ function sanitizeSearch(term: string): string {
 const CERTIFICATE_COLUMNS =
   "id,pet_id,certificate_type,certificate_number,issued_by,issued_at,expires_at,next_due_at,title,veterinarian,clinic_name,notes,status,reviewed_at,remarks,file_path,file_mime_type,created_at";
 
+// Encrypted data on: the typed details are read only as the locked details_enc, never the old readable columns.
+const LOCKED_CERTIFICATE_COLUMNS =
+  "id,pet_id,certificate_type,issued_at,expires_at,next_due_at,title,details_enc,status,reviewed_at,remarks,file_path,file_mime_type,created_at";
+
 type CertificateRow = {
   id: string;
   pet_id: string;
   certificate_type: string;
-  certificate_number: string | null;
-  issued_by: string | null;
+  certificate_number?: string | null;
+  issued_by?: string | null;
   issued_at: string | null;
   expires_at: string | null;
   next_due_at: string | null;
   title: string | null;
-  veterinarian: string | null;
-  clinic_name: string | null;
-  notes: string | null;
+  veterinarian?: string | null;
+  clinic_name?: string | null;
+  notes?: string | null;
+  details_enc?: string | null;
   status: string;
   reviewed_at: string | null;
   remarks: string | null;
@@ -192,8 +198,10 @@ export async function listCertificates(
   try {
     const { page, pageSize, q, status, certificateType, sort, dir, expiredOnly, expiringSoon } = query;
     const offset = (page - 1) * pageSize;
+    const locked = isEncryptedDataOn();
 
-    let request = from(TABLES.certificates).select(CERTIFICATE_COLUMNS, { count: "exact" });
+    const columns: string = locked ? LOCKED_CERTIFICATE_COLUMNS : CERTIFICATE_COLUMNS;
+    let request = from(TABLES.certificates).select(columns, { count: "exact" });
 
     if (status !== "all") request = request.eq("status", status);
     if (certificateType !== "all") request = request.eq("certificate_type", certificateType);
@@ -238,7 +246,10 @@ export async function listCertificates(
         if (UUID_RE.test(term)) {
           request = request.or(`id.eq.${term},pet_id.eq.${term}`);
         } else {
-          const fieldOr = `certificate_number.ilike.*${term}*,veterinarian.ilike.*${term}*,clinic_name.ilike.*${term}*,title.ilike.*${term}*`;
+          // Locked number/vet/clinic cannot be searched; title, pet name and owner email still can.
+          const fieldOr = locked
+            ? `title.ilike.*${term}*`
+            : `certificate_number.ilike.*${term}*,veterinarian.ilike.*${term}*,clinic_name.ilike.*${term}*,title.ilike.*${term}*`;
           if (matchingPetIds && matchingPetIds.length > 0) {
             request = request.or(`${fieldOr},pet_id.in.(${matchingPetIds.join(",")})`);
           } else {
@@ -285,9 +296,9 @@ export async function listCertificates(
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error(`pets.pet_certificates: ${error.message}`);
 
-    const rows = (data ?? []) as CertificateRow[];
+    const rows = (data ?? []) as unknown as CertificateRow[];
     if (rows.length === 0) {
-      return { ok: true, data: { items: [], page, pageSize, total: count ?? 0 } };
+      return { ok: true, data: { items: [], page, pageSize, total: count ?? 0, detailsLocked: locked } };
     }
 
     const petIds = unique(rows.map((r) => r.pet_id));
@@ -317,15 +328,16 @@ export async function listCertificates(
 
         claims: {
           title: row.title,
-          certificateNumber: row.certificate_number,
-          issuedBy: row.issued_by,
+          certificateNumber: row.certificate_number ?? null,
+          issuedBy: row.issued_by ?? null,
           issuedAt: row.issued_at,
           expiresAt: row.expires_at,
           nextDueAt: row.next_due_at,
-          veterinarian: row.veterinarian,
-          clinicName: row.clinic_name,
-          notes: row.notes,
+          veterinarian: row.veterinarian ?? null,
+          clinicName: row.clinic_name ?? null,
+          notes: row.notes ?? null,
         },
+        detailsLocked: locked && Boolean(row.details_enc?.trim()),
         level: levels.get(row.pet_id) ?? null,
 
         hasDocument: Boolean(row.file_path?.trim()),
@@ -336,7 +348,7 @@ export async function listCertificates(
       };
     });
 
-    return { ok: true, data: { items, page, pageSize, total: count ?? 0 } };
+    return { ok: true, data: { items, page, pageSize, total: count ?? 0, detailsLocked: locked } };
   } catch (error) {
     return {
       ok: false,
@@ -367,6 +379,45 @@ export async function getCertificateDocumentRef(
 
     const row = data as { file_path: string | null; file_mime_type: string | null };
     return { ok: true, data: { filePath: row.file_path, mimeType: row.file_mime_type } };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "query_failed",
+      message: error instanceof Error ? error.message : "Unknown query failure.",
+    };
+  }
+}
+
+// What admin-decrypt needs for one certificate's details: the locked value and the ids its AAD is built from.
+export async function getCertificateDetailsRef(
+  certificateId: string,
+): Promise<VerificationsResult<{ petId: string; certificateType: string; ownerAccountId: string | null; detailsEnc: string | null }>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
+  }
+  if (!UUID_RE.test(certificateId)) {
+    return { ok: false, reason: "not_found", message: "No certificate with that id." };
+  }
+
+  try {
+    const { data, error } = await from(TABLES.certificates)
+      .select("id,pet_id,certificate_type,details_enc")
+      .eq("id", certificateId)
+      .maybeSingle();
+    if (error) throw new Error(`pets.pet_certificates: ${error.message}`);
+    if (!data) return { ok: false, reason: "not_found", message: "No certificate with that id." };
+
+    const row = data as { pet_id: string; certificate_type: string; details_enc: string | null };
+    const pet = (await petsById([row.pet_id])).get(row.pet_id);
+    return {
+      ok: true,
+      data: {
+        petId: row.pet_id,
+        certificateType: row.certificate_type,
+        ownerAccountId: pet?.owner_account_id ?? null,
+        detailsEnc: row.details_enc,
+      },
+    };
   } catch (error) {
     return {
       ok: false,

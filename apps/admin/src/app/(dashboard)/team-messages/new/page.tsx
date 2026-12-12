@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ComposerBackLink, TeamComposer } from "@/components/team-messages/team-composer";
 import { copy } from "@/config/admin";
 import { requireRole } from "@/lib/dal";
+import { isEncryptedDataOn } from "@/lib/locked-data";
 import { TEAM_MESSAGE_ROLES } from "@/lib/roles";
 
 export default async function NewTeamMessagePage() {
@@ -17,7 +18,8 @@ export default async function NewTeamMessagePage() {
           <h1 className="font-heading text-2xl font-semibold">{copy.teamMessages.composer.title}</h1>
           <p className="text-sm text-muted-foreground">{copy.teamMessages.composer.description}</p>
         </div>
-        <TeamComposer />
+        {/* Encrypted data on: people's birth dates are locked, so there is no People's birthdays list. */}
+        <TeamComposer hiddenAudiences={isEncryptedDataOn() ? ["birthday_people"] : []} />
       </div>
     </main>
   );

@@ -150,6 +150,20 @@ describe("buildLocationBreakdown", () => {
     expect(result.byCity).toEqual([{ city: "Coimbatore", state: "Tamil Nadu", count: 2 }]);
   });
 
+  it("places a ~1 km rounded point the same as the exact one, even when it arrives as text", async () => {
+    const accounts = [{ id: "exact", deleted_at: null }, { id: "rounded", deleted_at: null }];
+    const result = await buildLocationBreakdown(
+      accounts,
+      [
+        profile("exact", { latitude: 11.0168, longitude: 76.9558 }),
+        profile("rounded", { latitude: "11.02", longitude: "76.96" }),
+      ],
+      NOW,
+    );
+    expect(result).toMatchObject({ located: 2, fromCoordinates: 2 });
+    expect(result.byDistrict).toEqual([{ state: "Tamil Nadu", district: "Coimbatore", count: 2 }]);
+  });
+
   it("keeps same-named cities in different states apart and caps the list", async () => {
     const ids = Array.from({ length: 14 }, (_, i) => `id${i}`);
     const profiles = ids.map((id, i) =>

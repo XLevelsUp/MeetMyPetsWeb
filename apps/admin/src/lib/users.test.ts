@@ -162,7 +162,7 @@ describe("listAccounts", () => {
     const result = await listAccounts(accountsQuery({ status: "banned" }));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data).toEqual({ items: [], page: 1, pageSize: 25, total: 0 });
+    expect(result.data).toEqual({ items: [], page: 1, pageSize: 25, total: 0, phoneLocked: false });
     // The accounts table is never queried once the restriction set comes back empty.
     expect(mock.calls.some((c) => c.key === "identity.accounts")).toBe(false);
   });
@@ -271,6 +271,26 @@ describe("listAccounts filters", () => {
     await listAccounts(accountsQuery({ hasPhone: "yes" }));
     const page = mock.calls.find((c) => c.key === "identity.accounts");
     expect(page?.filters).toContainEqual({ method: "not", args: ["phone_number", "is", null] });
+  });
+
+  it("encrypted data on: filters on the locked column, never searches or shows phones", async () => {
+    vi.stubEnv("ADMIN_ENCRYPTED_DATA", "true");
+    const mock = setup({
+      "identity.accounts": {
+        count: 1,
+        rows: [{ id: ACCOUNT_ID, email: "a@x.dev", phone_country_code: "+91", phone_number_enc: "v1:abc", display_name: "Ada", status: "active", created_at: null, last_activity_at: null }],
+      },
+      "pets.pets": { rows: [] },
+      "public.admin_restrictions": { rows: [] },
+    });
+    const result = await listAccounts(accountsQuery({ hasPhone: "yes", q: "ada" }));
+    vi.unstubAllEnvs();
+
+    const page = mock.calls.find((c) => c.key === "identity.accounts");
+    expect(page?.filters).toContainEqual({ method: "not", args: ["phone_number_enc", "is", null] });
+    expect(page?.filters).toContainEqual({ method: "or", args: ["email.ilike.*ada*,display_name.ilike.*ada*"] });
+    expect(result.ok && result.data.phoneLocked).toBe(true);
+    expect(result.ok && result.data.items[0]).toMatchObject({ phone: null, phoneLocked: true });
   });
 
   it("resolves 'has pets' to an id list before the page query", async () => {

@@ -41,6 +41,60 @@ export function countByBucket<K extends string>(
   return buckets.map((key) => ({ key, count: counts.get(key) ?? 0 }));
 }
 
+// Encrypted data on: only a 5-year birth group (birth_year_group 1990 = born 1990–1994) and is_18_plus are readable.
+export const OLDEST_GROUP_FROM_AGE = 56;
+
+export type AgeGroupCount = { key: string; minAge: number | null; maxAge: number | null; count: number };
+
+export type AgeGroupProfile = {
+  account_id: string;
+  is_18_plus: boolean | null;
+  birth_year_group: number | string | null;
+};
+
+// Born g..g+4 means aged (year − g − 5) to (year − g) today; is_18_plus decides who is under 18 exactly.
+export function birthGroupKey(profile: AgeGroupProfile | undefined, now: Date = new Date()): Omit<AgeGroupCount, "count"> {
+  const unknown = { key: "unknown", minAge: null, maxAge: null };
+  if (!profile) return unknown;
+  if (profile.is_18_plus === false) return { key: "under18", minAge: null, maxAge: 17 };
+
+  const group = profile.birth_year_group === null || profile.birth_year_group === "" ? NaN : Number(profile.birth_year_group);
+  if (!Number.isInteger(group)) return unknown;
+  const maxAge = now.getFullYear() - group;
+  let minAge = maxAge - 5;
+  if (profile.is_18_plus === true) {
+    if (maxAge < 18) return unknown;
+    minAge = Math.max(minAge, 18);
+  } else if (maxAge < 18) {
+    return { key: "under18", minAge: null, maxAge: 17 };
+  }
+  if (minAge < 0 || maxAge > 120) return unknown;
+  if (minAge >= OLDEST_GROUP_FROM_AGE) return { key: "oldest", minAge: OLDEST_GROUP_FROM_AGE, maxAge: null };
+  return { key: `${minAge}-${maxAge}`, minAge, maxAge };
+}
+
+// Under 18 first, then youngest to oldest group, then "not given"; Under 18 and Not given always show, even at zero.
+export function countByBirthGroup(
+  accounts: { id: string; deleted_at: string | null }[],
+  profiles: AgeGroupProfile[],
+  now: Date = new Date(),
+): AgeGroupCount[] {
+  const byAccount = new Map(profiles.map((p) => [p.account_id, p]));
+  const counts = new Map<string, AgeGroupCount>([
+    ["under18", { key: "under18", minAge: null, maxAge: 17, count: 0 }],
+    ["unknown", { key: "unknown", minAge: null, maxAge: null, count: 0 }],
+  ]);
+  for (const account of accounts) {
+    if (account.deleted_at) continue;
+    const group = birthGroupKey(byAccount.get(account.id), now);
+    const current = counts.get(group.key) ?? { ...group, count: 0 };
+    current.count += 1;
+    counts.set(group.key, current);
+  }
+  const rank = (g: AgeGroupCount) => (g.key === "under18" ? -1 : g.key === "unknown" ? 1000 : g.minAge ?? 999);
+  return [...counts.values()].sort((a, b) => rank(a) - rank(b));
+}
+
 // People = every non-deleted account; one with no profile or no birth date counts as "unknown".
 export function personDobs(
   accounts: { id: string; deleted_at: string | null }[],

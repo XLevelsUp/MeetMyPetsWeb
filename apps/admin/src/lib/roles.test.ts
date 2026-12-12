@@ -79,6 +79,7 @@ describe("navForRole", () => {
       "AI Reports",
       "Trust Review",
       "Blogs",
+      "Fundraisers",
       "Team Messages",
       "Audit Logs",
     ]);

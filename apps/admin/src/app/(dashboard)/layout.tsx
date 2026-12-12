@@ -22,6 +22,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
     if (session.reason === "unauthenticated") {
       redirect("/login?error=session-expired");
     }
+    // Two-step login is on and this session only used a password.
+    if (session.reason === "mfa_required") {
+      redirect("/login/mfa");
+    }
 
     return (
       <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">

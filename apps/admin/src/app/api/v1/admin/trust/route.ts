@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { requireRole } from "@/lib/dal";
 import { TRUST_ROLES } from "@/lib/roles";
 import { listTrustQueue } from "@/lib/trust";
 import { trustQuerySchema } from "@/lib/trust-contract";
+import { apiError } from "@/lib/api-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const session = await requireRole(...TRUST_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: session.reason, message: session.message },
       { status },
     );
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 
   const result = await listTrustQueue(query);
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500 },
     );

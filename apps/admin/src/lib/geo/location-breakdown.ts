@@ -9,8 +9,8 @@ export type LocationProfileRow = {
   country: string | null;
   state: string | null;
   city: string | null;
-  latitude: number | null;
-  longitude: number | null;
+  latitude: number | string | null;
+  longitude: number | string | null;
 };
 
 export const TOP_CITY_LIMIT = 10;
@@ -21,10 +21,18 @@ type Placement =
   | { kind: "outside" }
   | { kind: "unknown" };
 
+function toCoordinate(value: number | string | null): number | null {
+  if (value === null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 function place(profile: LocationProfileRow | undefined): Placement {
   if (!profile) return { kind: "unknown" };
 
-  const { latitude, longitude } = profile;
+  // The rounded helper columns may arrive as numeric strings; anything unreadable counts as no point.
+  const latitude = toCoordinate(profile.latitude);
+  const longitude = toCoordinate(profile.longitude);
   // 0,0 is the classic "location permission denied" default, not a real place.
   const hasCoords =
     latitude !== null && longitude !== null && !(latitude === 0 && longitude === 0);

@@ -86,10 +86,16 @@ export const certificateSummarySchema = z.object({
   /** Review outcome, populated once decided. */
   reviewedAt: z.string().nullable(),
   remarks: z.string().nullable(),
+
+  // True when number/vet/clinic/notes are encrypted and must be unlocked with a reason to be seen.
+  detailsLocked: z.boolean().default(false),
 });
 export type CertificateSummary = z.infer<typeof certificateSummarySchema>;
 
-export const certificatesResponseSchema = paginated(certificateSummarySchema);
+// `detailsLocked` on the page: the CSV then leaves out the columns it can no longer fill.
+export const certificatesResponseSchema = paginated(certificateSummarySchema).extend({
+  detailsLocked: z.boolean().default(false),
+});
 export type CertificatesResponse = z.infer<typeof certificatesResponseSchema>;
 
 /* -------------------------------------------------------------------------
@@ -102,6 +108,22 @@ export const signedDocumentSchema = z.object({
   expiresInSeconds: z.number().int().positive(),
 });
 export type SignedDocumentResponse = z.infer<typeof signedDocumentSchema>;
+
+// Encrypted files: the viewer must ask for a reason, then POST it to the same route to get the file.
+export const lockedDocumentSchema = z.object({ locked: z.literal(true), mimeType: z.string().nullable() });
+
+export const documentResponseSchema = z.union([lockedDocumentSchema, signedDocumentSchema]);
+export type DocumentResponse = z.infer<typeof documentResponseSchema>;
+
+// Unlocked certificate details, returned once per "Unlock details" (each call is audited by the backend).
+export const unlockedDetailsSchema = z.object({
+  certificateNumber: z.string().nullable(),
+  issuedBy: z.string().nullable(),
+  veterinarian: z.string().nullable(),
+  clinicName: z.string().nullable(),
+  notes: z.string().nullable(),
+});
+export type UnlockedDetails = z.infer<typeof unlockedDetailsSchema>;
 
 /* -------------------------------------------------------------------------
  * Filters

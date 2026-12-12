@@ -27,7 +27,7 @@ import {
 import { copy } from "@/config/admin";
 import { useUrlSyncedQuery } from "@/hooks/use-url-query";
 import { useCertificates } from "@/hooks/use-verifications";
-import { CERTIFICATE_CSV_COLUMNS } from "@/components/users/csv-columns";
+import { CERTIFICATE_CSV_COLUMNS, LOCKED_CERTIFICATE_CSV_COLUMNS } from "@/components/users/csv-columns";
 import {
   certificatesResponseSchema,
   DEFAULT_CERTIFICATES_QUERY,
@@ -105,7 +105,7 @@ export function VerificationsQueue({ initialQuery }: { initialQuery: Certificate
             query={query}
             filenamePrefix="verifications"
             parse={(json) => certificatesResponseSchema.parse(json)}
-            columns={CERTIFICATE_CSV_COLUMNS}
+            columns={certificates.data?.detailsLocked ? LOCKED_CERTIFICATE_CSV_COLUMNS : CERTIFICATE_CSV_COLUMNS}
           />
         </div>
       </div>

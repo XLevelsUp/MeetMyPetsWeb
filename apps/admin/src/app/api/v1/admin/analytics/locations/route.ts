@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { fetchLocationBreakdown } from "@/lib/analytics";
 import { requireRole } from "@/lib/dal";
 import { ANALYTICS_ROLES } from "@/lib/roles";
+import { apiError } from "@/lib/api-errors";
 
 // Touches auth cookies on every hit — never cacheable.
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function GET() {
   const session = await requireRole(...ANALYTICS_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: session.reason, message: session.message },
       { status },
     );
@@ -22,7 +22,7 @@ export async function GET() {
   // A standing fact, like the operations cards: deliberately not scoped by the range filter.
   const result = await fetchLocationBreakdown();
   if (!result.ok) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status: 500 },
     );

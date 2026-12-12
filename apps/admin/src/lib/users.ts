@@ -7,6 +7,7 @@ import {
   type AccountPlace,
   type LocationProfileRow,
 } from "@/lib/geo/location-breakdown";
+import { isEncryptedDataOn, profileLocationColumns } from "@/lib/locked-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createReferenceClient, isSupabaseConfigured } from "@/lib/supabase/reference";
 import { writeAuditLog, type AuditAction } from "@/lib/audit";
@@ -114,7 +115,7 @@ function sanitizeSearch(term: string): string {
   return term.replace(/[,()"\\*]/g, "").trim();
 }
 
-function combinePhone(code: string | null, number: string | null): string | null {
+export function combinePhone(code: string | null, number: string | null): string | null {
   if (!number) return null;
   return code ? `${code} ${number}` : number;
 }
@@ -248,6 +249,9 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
     const { page, pageSize, q, status, sort, dir, emailVerified, hasPhone, hasPets, joinedFrom, joinedTo, state, district } =
       query;
     const offset = (page - 1) * pageSize;
+    // Encrypted data on: phones exist only as phone_number_enc, which can be filtered on but never searched or shown.
+    const phoneLocked = isEncryptedDataOn();
+    const phoneColumn = phoneLocked ? "phone_number_enc" : "phone_number";
     const ascending = dir === "asc";
 
     /**
@@ -287,7 +291,7 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
     // An empty set after intersection means no row can match — skip the page
     // query rather than sending `in.()` and letting PostgREST decide.
     if (idFilter !== null && (idFilter as string[]).length === 0) {
-      return { ok: true, data: { items: [], page, pageSize, total: 0 } };
+      return { ok: true, data: { items: [], page, pageSize, total: 0, phoneLocked } };
     }
 
     /**
@@ -305,7 +309,9 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
           out = UUID_RE.test(term)
             ? out.or(`id.eq.${term},auth_user_id.eq.${term}`)
             : out.or(
-                `email.ilike.*${term}*,display_name.ilike.*${term}*,phone_number.ilike.*${term}*`,
+                phoneLocked
+                  ? `email.ilike.*${term}*,display_name.ilike.*${term}*`
+                  : `email.ilike.*${term}*,display_name.ilike.*${term}*,phone_number.ilike.*${term}*`,
               );
         }
       }
@@ -314,8 +320,8 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
       if (idFilter !== null) out = out.in("id", idFilter);
 
       if (emailVerified !== "all") out = out.is("email_verified", emailVerified === "yes");
-      if (hasPhone === "yes") out = out.not("phone_number", "is", null);
-      if (hasPhone === "no") out = out.is("phone_number", null);
+      if (hasPhone === "yes") out = out.not(phoneColumn, "is", null);
+      if (hasPhone === "no") out = out.is(phoneColumn, null);
 
       // Inclusive on both ends, so `to` covers the whole of that day.
       if (joinedFrom) out = out.gte("created_at", `${joinedFrom}T00:00:00.000Z`);
@@ -349,12 +355,13 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
       computedTotal = candidates.length;
       orderedPageIds = candidates.slice(offset, offset + pageSize);
       if (orderedPageIds.length === 0) {
-        return { ok: true, data: { items: [], page, pageSize, total: computedTotal } };
+        return { ok: true, data: { items: [], page, pageSize, total: computedTotal, phoneLocked } };
       }
     }
 
-    const selectCols =
-      "id,auth_user_id,email,phone_country_code,phone_number,display_name,status,created_at,last_activity_at,last_login_at";
+    const selectCols: string = phoneLocked
+      ? "id,auth_user_id,email,phone_country_code,phone_number_enc,display_name,status,created_at,last_activity_at,last_login_at"
+      : "id,auth_user_id,email,phone_country_code,phone_number,display_name,status,created_at,last_activity_at,last_login_at";
 
     let request = orderedPageIds
       ? from(TABLES.accounts).select(selectCols).in("id", orderedPageIds)
@@ -370,11 +377,12 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
     const { data, count, error } = await request;
     if (error) throw new Error(`identity.accounts: ${error.message}`);
 
-    let rows = (data ?? []) as {
+    let rows = (data ?? []) as unknown as {
       id: string;
       email: string | null;
       phone_country_code: string | null;
-      phone_number: string | null;
+      phone_number?: string | null;
+      phone_number_enc?: string | null;
       display_name: string | null;
       status: string | null;
       created_at: string | null;
@@ -398,7 +406,8 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
     const items: AccountSummary[] = rows.map((row) => ({
       id: row.id,
       email: row.email,
-      phone: combinePhone(row.phone_country_code, row.phone_number),
+      phone: phoneLocked ? null : combinePhone(row.phone_country_code, row.phone_number ?? null),
+      phoneLocked: phoneLocked && Boolean(row.phone_number_enc?.trim()),
       displayName: row.display_name,
       status: row.status,
       createdAt: row.created_at,
@@ -412,7 +421,7 @@ export async function listAccounts(query: AccountsQuery): Promise<UsersResult<Ac
     // candidate set rather than a PostgREST count header.
     return {
       ok: true,
-      data: { items, page, pageSize, total: computedTotal ?? count ?? 0 },
+      data: { items, page, pageSize, total: computedTotal ?? count ?? 0, phoneLocked },
     };
   } catch (error) {
     return {
@@ -460,11 +469,11 @@ async function allLocationProfiles(): Promise<LocationProfileRow[]> {
   const rows: LocationProfileRow[] = [];
   for (let offset = 0; ; offset += PROFILE_PAGE) {
     const { data, error } = await from(TABLES.profiles)
-      .select("account_id,country,state,city,latitude,longitude")
+      .select(profileLocationColumns())
       .order("account_id")
       .range(offset, offset + PROFILE_PAGE - 1);
     if (error) throw new Error(`identity.account_profiles: ${error.message}`);
-    const page = (data ?? []) as LocationProfileRow[];
+    const page = (data ?? []) as unknown as LocationProfileRow[];
     rows.push(...page);
     if (page.length < PROFILE_PAGE) return rows;
   }
@@ -549,6 +558,30 @@ async function petCountsFor(accountIds: string[]): Promise<Map<string, number>> 
   return counts;
 }
 
+// The locked phone and its readable country code, for one super-admin unlock.
+export async function getPhoneRef(
+  id: string,
+): Promise<UsersResult<{ countryCode: string | null; phoneEnc: string | null }>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
+  }
+  if (!UUID_RE.test(id)) {
+    return { ok: false, reason: "not_found", message: "No account with that id." };
+  }
+  try {
+    const { data, error } = await from(TABLES.accounts)
+      .select("id,phone_country_code,phone_number_enc")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error(`identity.accounts: ${error.message}`);
+    if (!data) return { ok: false, reason: "not_found", message: "No account with that id." };
+    const row = data as unknown as { phone_country_code: string | null; phone_number_enc: string | null };
+    return { ok: true, data: { countryCode: row.phone_country_code, phoneEnc: row.phone_number_enc } };
+  } catch (error) {
+    return { ok: false, reason: "query_failed", message: error instanceof Error ? error.message : "Unknown query failure." };
+  }
+}
+
 export async function getAccountDetail(id: string): Promise<UsersResult<AccountDetail>> {
   if (!isSupabaseConfigured()) {
     return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
@@ -558,10 +591,12 @@ export async function getAccountDetail(id: string): Promise<UsersResult<AccountD
   }
 
   try {
+    const phoneLocked = isEncryptedDataOn();
+    const accountCols: string = phoneLocked
+      ? "id,email,phone_country_code,phone_number_enc,display_name,status,created_at,last_activity_at,last_login_at,email_verified,phone_verified,deleted_at"
+      : "id,email,phone_country_code,phone_number,display_name,status,created_at,last_activity_at,last_login_at,email_verified,phone_verified,deleted_at";
     const { data: account, error: accountError } = await from(TABLES.accounts)
-      .select(
-        "id,email,phone_country_code,phone_number,display_name,status,created_at,last_activity_at,last_login_at,email_verified,phone_verified,deleted_at",
-      )
+      .select(accountCols)
       .eq("id", id)
       .maybeSingle();
     if (accountError) throw new Error(`identity.accounts: ${accountError.message}`);
@@ -622,11 +657,12 @@ export async function getAccountDetail(id: string): Promise<UsersResult<AccountD
       avatar_url: string | null;
     } | null;
 
-    const acct = account as {
+    const acct = account as unknown as {
       id: string;
       email: string | null;
       phone_country_code: string | null;
-      phone_number: string | null;
+      phone_number?: string | null;
+      phone_number_enc?: string | null;
       display_name: string | null;
       status: string | null;
       created_at: string | null;
@@ -642,7 +678,8 @@ export async function getAccountDetail(id: string): Promise<UsersResult<AccountD
       data: {
         id: acct.id,
         email: acct.email,
-        phone: combinePhone(acct.phone_country_code, acct.phone_number),
+        phone: phoneLocked ? null : combinePhone(acct.phone_country_code, acct.phone_number ?? null),
+        phoneLocked: phoneLocked && Boolean(acct.phone_number_enc?.trim()),
         displayName: acct.display_name,
         status: acct.status,
         createdAt: acct.created_at,

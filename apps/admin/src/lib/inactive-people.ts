@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isEncryptedDataOn } from "@/lib/locked-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/reference";
 import type { TeamResult } from "@/lib/team-messages";
@@ -12,7 +13,7 @@ export type InactiveAccountRow = {
   id: string;
   display_name: string | null;
   email: string | null;
-  phone_number: string | null;
+  phone_number?: string | null;
   status: string | null;
   created_at: string | null;
   last_login_at: string | null;
@@ -48,7 +49,7 @@ export function findInactive(
     if (a.deleted_at || (a.status !== null && a.status !== "active")) continue;
     const lastActiveAt = latest([a.last_login_at, deviceLatest.get(a.id), a.created_at]);
     if (!lastActiveAt || Date.parse(lastActiveAt) > cutoff) continue;
-    people.push({ id: a.id, name: a.display_name, email: a.email, phone: a.phone_number, lastActiveAt });
+    people.push({ id: a.id, name: a.display_name, email: a.email, phone: a.phone_number ?? null, lastActiveAt });
   }
   // Longest inactive first, so a capped list keeps the people who most need the nudge.
   return people.sort((x, y) => Date.parse(x.lastActiveAt) - Date.parse(y.lastActiveAt) || x.id.localeCompare(y.id));
@@ -73,11 +74,15 @@ export async function listInactivePeople(days: number, now: Date = new Date()): 
   }
   try {
     const identity = createAdminClient().schema("identity");
+    // Encrypted data on: phones are locked, so this list shows name and email only.
+    const accountCols = isEncryptedDataOn()
+      ? "id,display_name,email,status,created_at,last_login_at,deleted_at"
+      : "id,display_name,email,phone_number,status,created_at,last_login_at,deleted_at";
     const [accounts, devices] = await Promise.all([
       readAll<InactiveAccountRow>((from, to) =>
         identity
           .from("accounts")
-          .select("id,display_name,email,phone_number,status,created_at,last_login_at,deleted_at")
+          .select(accountCols)
           .order("id")
           .range(from, to) as unknown as PromiseLike<PageResult<InactiveAccountRow>>,
       ),

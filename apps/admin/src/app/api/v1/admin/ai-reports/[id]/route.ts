@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 
-import type { ApiError } from "@/lib/api-contract";
 import { requireRole } from "@/lib/dal";
 import { resolveAiDecision } from "@/lib/ai-moderation";
 import { resolveAiDecisionSchema } from "@/lib/ai-moderation-contract";
 import { REPORTS_ROLES } from "@/lib/roles";
+import { apiError } from "@/lib/api-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const session = await requireRole(...REPORTS_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: session.reason, message: session.message },
       { status },
     );
@@ -33,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: "invalid_body", message: "Expected a JSON body." },
       { status: 400 },
     );
@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const parsed = resolveAiDecisionSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: "invalid_body", message: parsed.error.issues[0]?.message ?? "Invalid resolution." },
       { status: 400 },
     );
@@ -63,7 +63,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           : result.reason === "forbidden"
             ? 403
             : 500;
-    return NextResponse.json<ApiError>(
+    return apiError(
       { error: result.reason, message: result.message },
       { status },
     );

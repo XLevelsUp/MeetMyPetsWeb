@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { hasCompletedMfa, isMfaRequired, MFA_REQUIRED_MESSAGE } from "@/lib/mfa-switch";
+
 /**
  * Next 16 proxy (the middleware.ts replacement — Node runtime, named export
  * `proxy`). Two jobs, both UX-optimistic:
@@ -54,7 +56,22 @@ export async function proxy(request: NextRequest) {
     return redirectToLogin(request, "session-expired");
   }
 
+  // Two-step login switched on: a password-only (aal1) session is sent to the code screen; dal.ts enforces the same.
+  if (isMfaRequired() && !hasCompletedMfa(data.claims)) {
+    return redirectToMfa(request);
+  }
+
   return response;
+}
+
+function redirectToMfa(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "mfa_required", message: MFA_REQUIRED_MESSAGE }, { status: 403 });
+  }
+  const mfaUrl = request.nextUrl.clone();
+  mfaUrl.pathname = "/login/mfa";
+  mfaUrl.search = "";
+  return NextResponse.redirect(mfaUrl);
 }
 
 function redirectToLogin(request: NextRequest, errorCode: string) {

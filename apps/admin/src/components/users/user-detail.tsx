@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/config/admin";
-import { useAccountAction, useAccountDetail } from "@/hooks/use-users";
-import { canAct, type AdminRole, type UserAction } from "@/lib/roles";
+import { UnlockReasonForm } from "@/components/verifications/unlock-reason-form";
+import { useAccountAction, useAccountDetail, useUnlockPhone } from "@/hooks/use-users";
+import { canAct, PERSONAL_DATA_UNLOCK_ROLES, type AdminRole, type UserAction } from "@/lib/roles";
 import type { AccountDetail } from "@/lib/users-contract";
 
 function formatDateTime(value: string | null): string {
@@ -39,6 +40,65 @@ function Field({ label, value }: { label: string; value: string | null }) {
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="text-sm">{value || copy.dashboard.noData}</dd>
+    </div>
+  );
+}
+
+// The phone exists only encrypted: super admins unlock it with a reason (audited), everyone else sees it is locked.
+function LockedPhoneField({ accountId, canUnlock }: { accountId: string; canUnlock: boolean }) {
+  const text = copy.users.unlockPhone;
+  const unlock = useUnlockPhone(accountId);
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState<string | null>(null);
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-xs uppercase tracking-wide text-muted-foreground">Phone</dt>
+      <dd className="text-sm">
+        {phone ? (
+          phone
+        ) : (
+          <span className="inline-flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Lock className="size-3.5" aria-hidden="true" />
+              {canUnlock ? copy.verifications.review.locked : text.superAdminOnly}
+            </span>
+            {canUnlock ? (
+              <Button variant="outline" size="sm" className="h-7" onClick={() => setOpen(true)}>
+                {text.button}
+              </Button>
+            ) : null}
+          </span>
+        )}
+      </dd>
+      {canUnlock ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{text.button}</DialogTitle>
+            </DialogHeader>
+            <UnlockReasonForm
+              id={`phone-${accountId}`}
+              title={text.title}
+              hint={text.hint}
+              submitLabel={text.button}
+              pendingLabel={text.unlocking}
+              quickReason={text.quickReason}
+              isPending={unlock.isPending}
+              error={unlock.isError ? unlock.error.message : null}
+              onSubmit={(reason) =>
+                unlock.mutate(reason, {
+                  onSuccess: (result) => {
+                    setPhone(result.phone);
+                    setOpen(false);
+                  },
+                })
+              }
+              compact
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }
@@ -216,7 +276,11 @@ export function UserDetail({ id, role }: { id: string; role: AdminRole }) {
         <CardContent>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Email" value={data.email} />
-            <Field label="Phone" value={data.phone} />
+            {data.phoneLocked ? (
+              <LockedPhoneField key={data.id} accountId={data.id} canUnlock={PERSONAL_DATA_UNLOCK_ROLES.includes(role)} />
+            ) : (
+              <Field label="Phone" value={data.phone} />
+            )}
             <Field
               label="Email verified"
               value={data.emailVerified ? copy.users.detail.verified : copy.users.detail.unverified}

@@ -171,7 +171,7 @@ describe("listCertificates", () => {
     const mock = setup({ "pets.pet_certificates": { rows: [], count: 0 } });
 
     const result = await listCertificates(baseQuery);
-    expect(result).toEqual({ ok: true, data: { items: [], page: 1, pageSize: 25, total: 0 } });
+    expect(result).toEqual({ ok: true, data: { items: [], page: 1, pageSize: 25, total: 0, detailsLocked: false } });
     expect(mock.calls.filter((c) => c.op === "select")).toHaveLength(1);
   });
 
@@ -289,6 +289,29 @@ describe("listCertificates", () => {
       const certCalls = mock.calls.find((c) => c.key === "pets.pet_certificates");
       const orFilter = certCalls?.filters?.find((f) => f.method === "or");
       expect(orFilter?.args[0]).toContain(`pet_id.in.(${PET_ID})`);
+    });
+
+    it("encrypted data on: searches title only and marks the details locked", async () => {
+      vi.stubEnv("ADMIN_ENCRYPTED_DATA", "true");
+      const mock = setup({
+        "pets.pets": { rows: PET_ROWS },
+        "identity.accounts": { rows: [] },
+        "pets.pet_certificates": {
+          rows: [{ ...CERT_ROW, certificate_number: undefined, veterinarian: undefined, clinic_name: undefined, details_enc: "v1:x" }],
+          count: 1,
+        },
+        "pets.pet_verification_levels": { rows: [] },
+      });
+
+      const result = await listCertificates({ ...baseQuery, q: "rao" });
+      vi.unstubAllEnvs();
+
+      const orFilter = mock.calls.find((c) => c.key === "pets.pet_certificates")?.filters?.find((f) => f.method === "or");
+      expect(orFilter?.args[0]).toMatch(/^title\.ilike\.\*rao\*(,pet_id\.in\.\(.*\))?$/);
+      expect(orFilter?.args[0]).not.toMatch(/certificate_number|veterinarian|clinic_name/);
+      expect(result.ok && result.data.detailsLocked).toBe(true);
+      expect(result.ok && result.data.items[0].detailsLocked).toBe(true);
+      expect(result.ok && result.data.items[0].claims.veterinarian).toBeNull();
     });
 
     it("matches UUID directly against certificate id and pet_id", async () => {
