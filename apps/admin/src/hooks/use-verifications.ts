@@ -8,7 +8,8 @@ import { queryToSearchParams } from "@/lib/contract-shared";
 import {
   certificateActionResponseSchema,
   certificatesResponseSchema,
-  signedDocumentSchema,
+  documentResponseSchema,
+  unlockedDetailsSchema,
   type CertificatesQuery,
 } from "@/lib/verifications-contract";
 
@@ -47,12 +48,48 @@ export function useCertificateDocument(certificateId: string | null, enabled: bo
       if (!res.ok) {
         await throwApiError(res);
       }
-      return signedDocumentSchema.parse(await res.json());
+      return documentResponseSchema.parse(await res.json());
     },
     enabled: Boolean(certificateId) && enabled,
     staleTime: 240_000,
     gcTime: 240_000,
     retry: false,
+  });
+}
+
+// Each call writes one audit row on the backend, so it is a mutation the reviewer triggers, never a cached query.
+export function useUnlockCertificateFile(certificateId: string) {
+  return useMutation({
+    mutationFn: async (reason: string) => {
+      const res = await fetch(`/api/v1/admin/verifications/${certificateId}/document`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        await throwApiError(res);
+      }
+      return res.blob();
+    },
+  });
+}
+
+// Same rule as the file: one audit row per unlock, so it only runs when the reviewer asks.
+export function useUnlockCertificateDetails(certificateId: string) {
+  return useMutation({
+    mutationFn: async (reason: string) => {
+      const res = await fetch(`/api/v1/admin/verifications/${certificateId}/details`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        await throwApiError(res);
+      }
+      return unlockedDetailsSchema.parse(await res.json());
+    },
   });
 }
 

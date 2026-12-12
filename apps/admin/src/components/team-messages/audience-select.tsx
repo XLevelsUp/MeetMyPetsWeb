@@ -23,9 +23,11 @@ const SMART = COMPOSER_AUDIENCES.filter((a) => !(TEAM_AUDIENCES as readonly stri
 export function AudienceSelect({
   value,
   onChange,
+  hidden = [],
 }: {
   value: ComposerAudience;
   onChange: (next: ComposerAudience) => void;
+  hidden?: readonly ComposerAudience[];
 }) {
   const tone = audienceTone(value);
   return (
@@ -55,7 +57,7 @@ export function AudienceSelect({
           <SelectSeparator />
           <SelectGroup>
             <SelectLabel>{text.composer.audienceGroups.smart}</SelectLabel>
-            {SMART.map((a) => (
+            {SMART.filter((a) => !hidden.includes(a)).map((a) => (
               <SelectItem key={a} value={a}>
                 <ToneIcon tone={audienceTone(a)} size="sm" />
                 {text.audiences[a]}

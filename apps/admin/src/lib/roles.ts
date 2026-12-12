@@ -56,11 +56,17 @@ export const TRUST_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
  */
 export const BLOG_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 
+/** Fundraiser campaigns on meetmypets.app; same as BLOG_ROLES because it reuses the blog image upload. */
+export const FUNDRAISER_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
+
 /** Send, edit and delete "MeetMyPets Team" messages; the backend also refuses support. */
 export const TEAM_MESSAGE_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 
 /** Settings and admin-role management. */
 export const SETTINGS_ROLES: readonly AdminRole[] = ["super_admin"];
+
+// Unlock phone, date of birth and exact location; the backend's admin-decrypt refuses everyone else.
+export const PERSONAL_DATA_UNLOCK_ROLES: readonly AdminRole[] = ["super_admin"];
 
 /**
  * Per-action allowlists for the moderation surface. Viewing is separate

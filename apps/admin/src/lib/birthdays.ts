@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isEncryptedDataOn } from "@/lib/locked-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/reference";
 import type { TeamResult } from "@/lib/team-messages";
@@ -138,6 +139,10 @@ async function petsWithBirthday(day: string): Promise<BirthdayEntry[]> {
 export async function listBirthdays(kind: BirthdayKind, on: string, now: Date = new Date()): Promise<TeamResult<BirthdayResponse>> {
   if (!isSupabaseConfigured()) {
     return { ok: false, reason: "unconfigured", code: "unconfigured", message: "Supabase env vars are not set." };
+  }
+  // People's birth dates are encrypted with no readable day/month helper, so this list cannot be built.
+  if (kind === "people" && isEncryptedDataOn()) {
+    return { ok: false, reason: "unavailable", code: "birthdays_locked", message: "People's birthdays are not available while birth dates are encrypted." };
   }
   try {
     const date = resolveBirthdayDay(on, now);

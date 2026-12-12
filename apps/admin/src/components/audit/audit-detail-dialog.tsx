@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { copy } from "@/config/admin";
 import type { AuditEntry } from "@/lib/audit-contract";
-import { actionLabel, formatWhen } from "@/components/audit/audit-format";
+import { actionLabel, actorName, actorRoleLabel, formatWhen, targetTypeLabel } from "@/components/audit/audit-format";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -50,12 +50,12 @@ export function AuditDetailDialog({ entry }: { entry: AuditEntry }) {
           <Row label={copy.audit.columns.when} value={formatWhen(entry.createdAt)} />
           <Row
             label={copy.audit.columns.actor}
-            value={`${entry.actorEmail} (${entry.actorRole})`}
+            value={`${actorName(entry)} (${actorRoleLabel(entry.actorRole)})`}
           />
           <Row label={copy.audit.columns.action} value={actionLabel(entry.action)} />
           <Row
             label={copy.audit.columns.target}
-            value={`${entry.targetType} · ${entry.targetId}`}
+            value={`${targetTypeLabel(entry.targetType)} · ${entry.targetId}`}
           />
           <Row label={copy.audit.columns.reason} value={entry.reason} />
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   ageInYears,
+  birthGroupKey,
+  countByBirthGroup,
   countByBucket,
   PERSON_AGE_BUCKETS,
   personAgeBucket,
@@ -9,6 +11,53 @@ import {
 } from "@/lib/age-demographics";
 
 const now = new Date(2026, 10, 24);
+
+describe("birth groups (encrypted birth dates)", () => {
+  const p = (birth_year_group: number | string | null, is_18_plus: boolean | null = true) => ({
+    account_id: "a",
+    birth_year_group,
+    is_18_plus,
+  });
+
+  it("turns a 5-year birth group into the backend's age range", () => {
+    // Backend example: 1990 = born 1990–1994 = aged 31–36 in 2026.
+    expect(birthGroupKey(p(1990), now)).toEqual({ key: "31-36", minAge: 31, maxAge: 36 });
+    expect(birthGroupKey(p("2000"), now)).toEqual({ key: "21-26", minAge: 21, maxAge: 26 });
+  });
+
+  it("uses is_18_plus for the exact under-18 line", () => {
+    expect(birthGroupKey(p(2010, false), now).key).toBe("under18");
+    // Born 2005–09 is 16–21; an adult in that group is shown as 18–21.
+    expect(birthGroupKey(p(2005, true), now)).toEqual({ key: "18-21", minAge: 18, maxAge: 21 });
+    expect(birthGroupKey(p(2015, null), now).key).toBe("under18");
+  });
+
+  it("folds the oldest groups together and keeps missing data apart", () => {
+    expect(birthGroupKey(p(1960), now)).toEqual({ key: "oldest", minAge: 56, maxAge: null });
+    expect(birthGroupKey(p(null), now).key).toBe("unknown");
+    expect(birthGroupKey(undefined, now).key).toBe("unknown");
+  });
+
+  it("counts every live account once, youngest first, Under 18 and Not given always shown", () => {
+    const accounts = ["a", "b", "c", "d", "gone"].map((id) => ({ id, deleted_at: id === "gone" ? "2026-01-01" : null }));
+    const result = countByBirthGroup(
+      accounts,
+      [
+        { account_id: "a", birth_year_group: 1990, is_18_plus: true },
+        { account_id: "b", birth_year_group: 2000, is_18_plus: true },
+        { account_id: "c", birth_year_group: 1990, is_18_plus: true },
+        { account_id: "gone", birth_year_group: 1990, is_18_plus: true },
+      ],
+      now,
+    );
+    expect(result.map((g) => [g.key, g.count])).toEqual([
+      ["under18", 0],
+      ["21-26", 1],
+      ["31-36", 2],
+      ["unknown", 1],
+    ]);
+  });
+});
 
 describe("ageInYears", () => {
   it("counts whole years and respects the birthday", () => {

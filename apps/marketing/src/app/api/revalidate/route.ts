@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 
 import { BLOG_TAG } from "@/lib/blog";
+import { FUNDRAISER_TAG } from "@/lib/fundraiser";
 
 /**
  * Cache invalidation for the blog, called by the admin after every write
@@ -22,7 +23,8 @@ import { BLOG_TAG } from "@/lib/blog";
  */
 export const dynamic = "force-dynamic";
 
-const ALLOWED_PATH = /^\/blog\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)?$|^\/sitemap\.xml$/;
+// Blog paths, the sitemap, and the two places the fundraiser shows (home page and /fundraiser/).
+const ALLOWED_PATH = /^\/blog\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)?$|^\/sitemap\.xml$|^\/$|^\/fundraiser\/$/;
 
 function secretMatches(given: string | null): boolean {
   const expected = process.env.BLOG_REVALIDATE_SECRET;
@@ -52,9 +54,10 @@ export async function POST(request: Request) {
   }
 
   revalidateTag(BLOG_TAG, { expire: 0 });
+  revalidateTag(FUNDRAISER_TAG, { expire: 0 });
   for (const path of paths) {
-    // Route paths, not URLs: trailingSlash is a URL concern.
-    revalidatePath(path === "/sitemap.xml" ? path : path.replace(/\/$/, ""));
+    // Route paths, not URLs: trailingSlash is a URL concern; "/" stays "/".
+    revalidatePath(path === "/sitemap.xml" || path === "/" ? path : path.replace(/\/$/, ""));
   }
 
   return Response.json({ revalidated: true, paths, now: Date.now() });

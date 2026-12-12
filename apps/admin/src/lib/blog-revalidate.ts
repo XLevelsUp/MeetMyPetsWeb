@@ -36,6 +36,9 @@ export function blogPaths(slugs: (string | null | undefined)[]): string[] {
   return [...paths];
 }
 
+// The fundraiser shows in a home page section and on its own page.
+export const FUNDRAISER_PATHS = ["/", "/fundraiser/", "/sitemap.xml"];
+
 export async function revalidateMarketing(paths: string[]): Promise<Revalidation> {
   const origin = marketingOrigin();
   const secret = process.env.BLOG_REVALIDATE_SECRET;

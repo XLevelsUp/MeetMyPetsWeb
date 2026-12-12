@@ -3,11 +3,12 @@ import { connection } from "next/server";
 
 import { site } from "@/config/site";
 import { listPublishedPosts } from "@/lib/blog";
+import { getLiveFundraiser } from "@/lib/fundraiser";
 
 // Built per request so it never freezes; posts still come from the hourly, "blog"-tagged fetch cache.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
-  const posts = await listPublishedPosts();
+  const [posts, fundraiser] = await Promise.all([listPublishedPosts(), getLiveFundraiser()]);
   const indexable = posts.filter(
     (post) =>
       !post.canonicalUrl ||
@@ -88,6 +89,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.6,
     },
+    // Listed only while a campaign is live; otherwise the page 404s.
+    ...(fundraiser
+      ? [
+          {
+            url: `${site.url}/fundraiser/`,
+            lastModified: new Date(fundraiser.updatedAt),
+            changeFrequency: "daily" as const,
+            priority: 0.7,
+          },
+        ]
+      : []),
     // The index is listed only once it has something on it.
     ...(newest
       ? [

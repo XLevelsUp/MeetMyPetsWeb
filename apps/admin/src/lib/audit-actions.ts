@@ -32,11 +32,20 @@ export const AUDIT_ACTIONS = [
   "blog.unpublish",
   "blog.delete",
   "blog_category.create",
+  "fundraiser.create",
+  "fundraiser.update",
+  "fundraiser.publish",
+  "fundraiser.end",
+  "fundraiser.delete",
   "ai_decision.approve",
   "ai_decision.reject",
   // Written by the backend's chat.team_admin_* functions, not by this panel (seen on Staging 2026-11-24).
   "team_message.send",
   "team_message.schedule",
+  // Written by the backend's admin-decrypt and certificate-file functions before anything is unlocked.
+  "decrypt_data",
+  "open_certificate_file",
+  "mfa.reset",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

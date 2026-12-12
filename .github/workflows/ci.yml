@@ -47,6 +47,10 @@ jobs:
       E2E_MODERATOR_PASSWORD: ${{ secrets.E2E_MODERATOR_PASSWORD }}
       E2E_SUPPORT_EMAIL: ${{ secrets.E2E_SUPPORT_EMAIL }}
       E2E_SUPPORT_PASSWORD: ${{ secrets.E2E_SUPPORT_PASSWORD }}
+      # Two-step login in the e2e run: set the repo variable E2E_REQUIRE_MFA to "true" and store each account's setup key.
+      ADMIN_REQUIRE_MFA: ${{ vars.E2E_REQUIRE_MFA }}
+      E2E_MODERATOR_TOTP_SECRET: ${{ secrets.E2E_MODERATOR_TOTP_SECRET }}
+      E2E_SUPPORT_TOTP_SECRET: ${{ secrets.E2E_SUPPORT_TOTP_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
