@@ -1,0 +1,508 @@
+import { decryptText, documentAad, encryptFile, encryptText, fromBase64, importKey, ownerNameAad } from "@/lib/cipher";
+import { hasShop, isOnlineOnly, isVet, licencesNeeded, offersServices, sellsProducts, type FormFiles, type FormOne, type Optional, type StepId } from "@/lib/register/form-state";
+import { browserClient } from "@/lib/supabase/browser";
+
+// Saves the registration to Staging, following business-backend.md §3–§8 (tables, storage, encryption).
+
+export class SaveError extends Error {
+  constructor(
+    message: string,
+    readonly missing: string[] = [],
+  ) {
+    super(message);
+  }
+}
+
+type DbError = { code?: string; message?: string; details?: string | null };
+
+const biz = () => browserClient().schema("business");
+const storage = () => browserClient().storage;
+
+function friendly(error: DbError): SaveError {
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  if (text.includes("slug")) return new SaveError("This website address can't be used. It may be taken; try adding your area, like happy-paws-chennai.");
+  if (error.code === "42501" && text.includes("locked_field")) return new SaveError("Some details are locked while our team reviews your business.");
+  if (error.code === "42501") return new SaveError("You're not allowed to change this. Log in again and try once more.");
+  if (error.code === "23514") return new SaveError("Some details aren't in the right format. Check this step and try again.");
+  return new SaveError("We couldn't save your details. Check your connection and try again.");
+}
+
+async function run(query: PromiseLike<{ error: DbError | null; data?: unknown }>): Promise<{ data: unknown }> {
+  let result: { error: DbError | null; data?: unknown };
+  try {
+    result = await query;
+  } catch {
+    throw new SaveError("We couldn't reach the server. Check your connection and try again.");
+  }
+  if (result.error) throw friendly(result.error);
+  return { data: result.data };
+}
+
+type Lookup = { byCode: Map<string, string>; byId: Map<string, string> };
+type Lookups = { categories: Lookup; petTypes: Lookup; productCategories: Lookup };
+let lookupCache: Promise<Lookups> | null = null;
+
+async function lookups(): Promise<Lookups> {
+  lookupCache ??= (async () => {
+    const read = async (table: string): Promise<Lookup> => {
+      const { data } = await run(biz().from(table).select("id, code"));
+      const rows = (data ?? []) as { id: string; code: string }[];
+      return { byCode: new Map(rows.map((r) => [r.code, r.id])), byId: new Map(rows.map((r) => [r.id, r.code])) };
+    };
+    const [categories, petTypes, productCategories] = await Promise.all([read("categories"), read("pet_types"), read("product_categories")]);
+    return { categories, petTypes, productCategories };
+  })().catch((e) => {
+    lookupCache = null;
+    throw e;
+  });
+  return lookupCache;
+}
+
+const idsFor = (lookup: Lookup, codes: string[]) => codes.map((c) => lookup.byCode.get(c)).filter((id): id is string => Boolean(id));
+
+type Keys = { accountId: string; key: CryptoKey };
+let keyCache: Promise<Keys> | null = null;
+
+// The owner's account key (§8), only kept in memory for this page.
+async function keys(): Promise<Keys> {
+  keyCache ??= (async () => {
+    const { data, error } = await browserClient().functions.invoke("keys-get", { body: {} });
+    if (error || !data?.account_key || !data?.account_id) throw new SaveError("We couldn't prepare secure saving. Try again in a moment.");
+    return { accountId: String(data.account_id).toLowerCase(), key: await importKey(fromBase64(String(data.account_key))) };
+  })().catch((e) => {
+    keyCache = null;
+    throw e;
+  });
+  return keyCache;
+}
+
+// The owner's phone on their account, locked like the app does (AAD account:<id>:phone_number); never replaces an existing one.
+export async function saveAccountPhone(value: string): Promise<void> {
+  const d = value.replace(/\D/g, "");
+  const national = d.length > 10 && d.startsWith("91") ? d.slice(-10) : d;
+  if (national.length !== 10) return;
+  const k = await keys();
+  const accounts = browserClient().schema("identity").from("accounts");
+  const { data } = await run(accounts.select("phone_number_enc, phone_number").eq("id", k.accountId).maybeSingle());
+  const current = data as { phone_number_enc: string | null; phone_number: string | null } | null;
+  if (!current || current.phone_number_enc || current.phone_number) return;
+  const locked = await encryptText(k.key, national, `account:${k.accountId}:phone_number`);
+  await run(accounts.update({ phone_number_enc: locked, phone_number: null, phone_country_code: "+91" }).eq("id", k.accountId));
+}
+
+export function forgetSession() {
+  keyCache = null;
+}
+
+const num = (v: string) => (v.trim() === "" ? null : Number(v));
+const text = (v: string) => (v.trim() === "" ? null : v.trim());
+
+// "+91 98765 43210" / "9876543210" → "+919876543210".
+function phone(v: string): string | null {
+  const d = v.replace(/\D/g, "");
+  if (!d) return null;
+  return d.length === 10 ? `+91${d}` : `+${d}`;
+}
+
+// Our form has 6 steps; the database counts to 5, so step 6 is kept as 5 (resume checks the hours instead).
+const progress = (nextStep: number) => Math.min(nextStep, 5);
+
+async function replaceRows(table: string, businessId: string, rows: Record<string, unknown>[]) {
+  await run(biz().from(table).delete().eq("business_id", businessId));
+  if (rows.length > 0) await run(biz().from(table).insert(rows));
+}
+
+async function saveVerification(businessId: string, f: FormOne, withGst: boolean) {
+  const k = await keys();
+  const row: Record<string, unknown> = { business_id: businessId, owner_name_enc: await encryptText(k.key, f.ownerName.trim(), ownerNameAad(k.accountId, businessId)) };
+  if (withGst) {
+    row.no_gst = f.noGst;
+    row.gst_number = f.noGst ? null : f.gstNumber.trim().toUpperCase();
+  }
+  await run(biz().from("verification").upsert(row, { onConflict: "business_id" }));
+}
+
+// Browsers can't show HEIC, so every image is redrawn and saved as WebP (PNG where the browser can't make WebP), §7.1.
+async function webImage(file: File, maxWidth: number): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxWidth / bitmap.width);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
+    if (blob) return blob;
+  } catch {
+    // Fall through to the original file, which already passed the type check.
+  }
+  return file;
+}
+
+async function uploadImage(businessId: string, kind: "logo" | "cover", file: File): Promise<string> {
+  const blob = await webImage(file, kind === "logo" ? 800 : 2000);
+  const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
+  const path = `${businessId}/${kind}-${Date.now()}.${ext}`;
+  const { error } = await storage().from("business-media").upload(path, blob, { contentType: blob.type || "image/jpeg" });
+  if (error) throw new SaveError(`We couldn't upload your ${kind === "logo" ? "logo" : "cover photo"}. Try a JPEG or PNG under 10 MB.`);
+  return path;
+}
+
+export function mediaUrl(path: string | null): string | null {
+  return path ? storage().from("business-media").getPublicUrl(path).data.publicUrl : null;
+}
+
+// Step 1 creates the draft (owner, address, name); later steps update it.
+async function createDraft(f: FormOne): Promise<{ id: string; slug: string }> {
+  const { data: accountId } = await run(biz().rpc("_my_account_id"));
+  const { data } = await run(
+    biz()
+      .from("businesses")
+      .insert({ owner_account_id: accountId, slug: f.slug, business_name: f.businessName.trim(), business_model: f.businessModel || null, onboarding_step: 1 })
+      .select("id, slug")
+      .single(),
+  );
+  return data as { id: string; slug: string };
+}
+
+export type Uploaded = { logo: File | null; cover: File | null };
+
+// Saves one step; returns what changed in the form (draft id, final address, photo paths).
+export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploaded: Uploaded): Promise<Partial<FormOne>> {
+  const L = await lookups();
+  let businessId = f.businessId;
+  const patch: Partial<FormOne> = {};
+
+  if (!businessId) {
+    const created = await createDraft(f);
+    businessId = created.id;
+    patch.businessId = created.id;
+  }
+  const update = (values: Record<string, unknown>) => run(biz().from("businesses").update({ ...values, onboarding_step: progress(step + 1) }).eq("id", businessId));
+
+  if (step === 1) {
+    await replaceRows(
+      "business_categories",
+      businessId,
+      f.categories.map((code) => ({ business_id: businessId, category_id: L.categories.byCode.get(code), other_text: code === "other" ? text(f.otherCategory) : null })),
+    );
+    const { data } = await run(
+      biz()
+        .from("businesses")
+        .update({
+          business_model: f.businessModel || null,
+          business_name: f.businessName.trim(),
+          slug: f.slug,
+          description: f.description.trim(),
+          primary_category_id: f.primaryCategory ? (L.categories.byCode.get(f.primaryCategory) ?? null) : null,
+          primary_phone: phone(f.phone),
+          email: f.businessEmail.trim().toLowerCase(),
+          onboarding_step: progress(2),
+        })
+        .eq("id", businessId)
+        .select("slug")
+        .single(),
+    );
+    patch.slug = (data as { slug: string }).slug;
+    await saveVerification(businessId, f, false);
+  }
+
+  if (step === 2) {
+    await replaceRows(
+      "business_pet_types",
+      businessId,
+      f.allPets ? [] : idsFor(L.petTypes, f.petTypes).map((id) => ({ business_id: businessId, pet_type_id: id })),
+    );
+    const values: Record<string, unknown> = { serves_all_pet_types: f.allPets, brand_primary_color: f.primaryColour, brand_secondary_color: f.secondaryColour };
+    if (files.logo && files.logo !== uploaded.logo) {
+      values.logo_path = patch.logoPath = await uploadImage(businessId, "logo", files.logo);
+      uploaded.logo = files.logo;
+    }
+    if (files.cover && files.cover !== uploaded.cover) {
+      values.cover_image_path = patch.coverPath = await uploadImage(businessId, "cover", files.cover);
+      uploaded.cover = files.cover;
+    }
+    await update(values);
+  }
+
+  if (step === 3) {
+    const products = sellsProducts(f.businessModel);
+    const services = offersServices(f.businessModel);
+    await update({
+      fulfilment_modes: products ? f.fulfilmentModes : [],
+      delivery_radius_km: products && f.fulfilmentModes.includes("local_delivery") ? num(f.deliveryRadiusKm) : null,
+      service_modes: services ? f.serviceModes : [],
+      service_area_km: services && f.serviceModes.includes("home_visit") ? num(f.serviceAreaKm) : null,
+    });
+    await replaceRows(
+      "business_product_categories",
+      businessId,
+      products
+        ? f.productCategories.map((code) => ({
+            business_id: businessId,
+            product_category_id: L.productCategories.byCode.get(code),
+            other_text: code === "other" ? text(f.otherProductCategory) : null,
+          }))
+        : [],
+    );
+    await replaceRows(
+      "services",
+      businessId,
+      services
+        ? f.services
+            .filter((s) => s.name.trim())
+            .map((s, i) => ({
+              business_id: businessId,
+              name: s.name.trim(),
+              short_description: text(s.note),
+              price_type: s.priceType,
+              price: s.priceType === "on_request" ? null : Number(s.price),
+              sort_order: i,
+            }))
+        : [],
+    );
+  }
+
+  if (step === 4) {
+    const online = isOnlineOnly(f);
+    await update({
+      location_types: f.locationTypes,
+      address_line1: online ? null : text(f.addressLine1),
+      area: online ? null : text(f.area),
+      city: text(f.city),
+      state: online ? null : f.state || null,
+      pin_code: text(f.pinCode),
+      latitude: online ? null : f.latitude,
+      longitude: online ? null : f.longitude,
+      primary_phone: phone(f.phone),
+      whatsapp_same_as_primary: f.whatsappSameAsPhone,
+      whatsapp_number: f.whatsappSameAsPhone ? phone(f.phone) : phone(f.whatsapp) ?? phone(f.phone),
+    });
+  }
+
+  if (step === 5) {
+    await replaceHours(businessId, f);
+    await update({});
+  }
+
+  if (step === 6) {
+    await saveVerification(businessId, f, true);
+    await update({});
+  }
+
+  return patch;
+}
+
+async function replaceHours(businessId: string, f: FormOne) {
+  const rows = f.hours.flatMap((h, i) => {
+    const timed = h.open && !h.allDay;
+    const first = { business_id: businessId, day_of_week: i + 1, shift_no: 1, is_open: h.open, is_24_hours: h.open && h.allDay, opens_at: timed ? h.opensAt : null, closes_at: timed ? h.closesAt : null };
+    const second = timed && h.secondShift ? [{ business_id: businessId, day_of_week: i + 1, shift_no: 2, is_open: true, is_24_hours: false, opens_at: h.opens2, closes_at: h.closes2 }] : [];
+    return [first, ...second];
+  });
+  await replaceRows("opening_hours", businessId, rows);
+}
+
+const DOC_EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg" };
+
+// §7.2: lock the file with the owner's key, upload it, then add the documents row (status is always pending).
+async function uploadDocument(businessId: string, type: string, file: File) {
+  const k = await keys();
+  const docId = crypto.randomUUID();
+  const path = `${businessId}/${docId}.${DOC_EXT[file.type] ?? "bin"}.enc`;
+  const locked = await encryptFile(k.key, new Uint8Array(await file.arrayBuffer()), documentAad(k.accountId, businessId, docId));
+  // The Blob carries the type: supabase-js sends Blobs as form data and uses the Blob's own type, not `contentType`.
+  const body = new Blob([locked], { type: "application/octet-stream" });
+  const { error } = await storage().from("business-documents").upload(path, body, { contentType: "application/octet-stream" });
+  if (error) throw new SaveError("We couldn't upload one of your documents. Try a JPEG or PDF under 10 MB.");
+  await run(biz().from("documents").insert({ id: docId, business_id: businessId, document_type: type, storage_path: path, file_name: file.name.slice(0, 200), mime_type: file.type }));
+}
+
+// Turns the submit_incomplete list (§4) into the step the owner should go back to.
+export function stepForMissing(items: string[]): StepId {
+  const has = (...words: string[]) => items.some((i) => words.some((w) => i.includes(w)));
+  if (has("business_model", "primary_category", "business_name", "description", "categories")) return 1;
+  if (has("fulfilment", "product_categories", "delivery", "service")) return 3;
+  if (has("location", "address", "city", "state", "pin", "latitude", "primary_phone")) return 4;
+  if (has("opening_hours")) return 5;
+  return 6;
+}
+
+// Last step: documents, Terms, then submit_for_review (the website goes live, documents go to staff).
+export async function submitBusiness(f: FormOne, files: FormFiles): Promise<void> {
+  const businessId = f.businessId;
+  if (!businessId) throw new SaveError("Your draft wasn't saved yet. Go back to step 1 and press Next.");
+  await run(biz().from("documents").delete().eq("business_id", businessId));
+  if (hasShop(f) && files.storefrontPhoto) await uploadDocument(businessId, "storefront_photo", files.storefrontPhoto);
+  if (f.noGst && files.idProof) await uploadDocument(businessId, "pan_or_id_proof", files.idProof);
+  if (licencesNeeded(f).length > 0 && files.licence) await uploadDocument(businessId, "category_licence", files.licence);
+  await run(biz().rpc("accept_terms", { p_business_id: businessId }));
+
+  const { error } = await biz().rpc("submit_for_review", { p_business_id: businessId });
+  if (!error) return;
+  if (error.message?.startsWith("submit_incomplete")) {
+    let missing: string[] = [];
+    try {
+      missing = JSON.parse(error.details ?? "[]") as string[];
+    } catch {
+      missing = [];
+    }
+    throw new SaveError("A few details are still missing.", missing);
+  }
+  throw friendly(error);
+}
+
+// Form 2: allowed any time (none of these are locked after submit, §1).
+export async function saveOptional(f: FormOne, o: Optional, files: FormFiles): Promise<void> {
+  const businessId = f.businessId;
+  if (!businessId) return;
+  await run(
+    biz()
+      .from("businesses")
+      .update({
+        tagline: text(o.tagline),
+        established_year: o.establishedYear ? Number(o.establishedYear) : null,
+        social_media_url: text(o.socialUrl),
+        booking_modes: o.bookingModes,
+        top_brands_stocked: o.topBrands.split(",").map((b) => b.trim()).filter(Boolean),
+        emergency_available: isVet(f) && o.emergency,
+        hide_exact_address: o.hideExactAddress,
+      })
+      .eq("id", businessId),
+  );
+  await replaceRows(
+    "products",
+    businessId,
+    o.products.filter((p) => p.name.trim()).map((p, i) => ({ business_id: businessId, name: p.name.trim(), price: num(p.price), in_stock: p.inStock, sort_order: i })),
+  );
+  await replaceRows(
+    "holiday_hours",
+    businessId,
+    o.holidays
+      .filter((h) => h.date)
+      .map((h) => ({ business_id: businessId, date: h.date, is_closed: h.closed, opens_at: h.closed ? null : h.opensAt, closes_at: h.closed ? null : h.closesAt, note: text(h.note) })),
+  );
+  if (f.hours.some((h) => h.secondShift)) await replaceHours(businessId, f);
+  if (files.businessProof) await uploadDocument(businessId, "business_proof", files.businessProof);
+}
+
+type BusinessRow = Record<string, unknown> & { id: string; slug: string; onboarding_step: number | null };
+
+// Signed in again: the latest unfinished business (draft or changes needed), turned back into form answers.
+export async function loadMyDraft(): Promise<{ f: Partial<FormOne>; step: StepId; reason: string | null } | null> {
+  const L = await lookups();
+  const { data: accountId } = await run(biz().rpc("_my_account_id"));
+  const { data } = await run(
+    biz()
+      .from("businesses")
+      .select("*")
+      .eq("owner_account_id", accountId)
+      .is("deleted_at", null)
+      .in("status", ["draft", "changes_needed"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  );
+  const b = data as BusinessRow | null;
+  if (!b) return null;
+
+  const of = (table: string) => run(biz().from(table).select("*").eq("business_id", b.id)).then((r) => (r.data ?? []) as Record<string, unknown>[]);
+  const [cats, pets, prodCats, services, hours, verification] = await Promise.all([
+    of("business_categories"),
+    of("business_pet_types"),
+    of("business_product_categories"),
+    of("services"),
+    of("opening_hours"),
+    of("verification"),
+  ]);
+
+  const v = verification[0];
+  let ownerName: string | undefined;
+  if (typeof v?.owner_name_enc === "string") {
+    try {
+      const k = await keys();
+      ownerName = await decryptText(k.key, v.owner_name_enc, ownerNameAad(k.accountId, b.id));
+    } catch {
+      ownerName = undefined;
+    }
+  }
+
+  const f = rowToForm(b, { cats, pets, prodCats, services, hours }, L);
+  if (ownerName) f.ownerName = ownerName;
+  if (v) {
+    f.noGst = Boolean(v.no_gst);
+    f.gstNumber = String(v.gst_number ?? "");
+  }
+  const savedStep = Number(b.onboarding_step ?? 1);
+  const step = (hours.length >= 7 && savedStep >= 5 ? 6 : Math.min(Math.max(savedStep, 1), 6)) as StepId;
+  return { f, step, reason: typeof b.status_reason === "string" ? b.status_reason : null };
+}
+
+type Children = { cats: Record<string, unknown>[]; pets: Record<string, unknown>[]; prodCats: Record<string, unknown>[]; services: Record<string, unknown>[]; hours: Record<string, unknown>[] };
+
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+const hhmm = (v: unknown) => str(v).slice(0, 5);
+
+export function hoursFromRows(rows: Record<string, unknown>[]): FormOne["hours"] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const first = rows.find((r) => Number(r.day_of_week) === i + 1 && Number(r.shift_no) === 1);
+    const second = rows.find((r) => Number(r.day_of_week) === i + 1 && Number(r.shift_no) === 2);
+    return {
+      open: Boolean(first?.is_open),
+      allDay: Boolean(first?.is_24_hours),
+      opensAt: hhmm(first?.opens_at) || "09:00",
+      closesAt: hhmm(first?.closes_at) || "20:00",
+      secondShift: Boolean(second),
+      opens2: hhmm(second?.opens_at) || "16:00",
+      closes2: hhmm(second?.closes_at) || "20:00",
+    };
+  });
+}
+
+export function rowToForm(b: Record<string, unknown>, c: Children, L: Lookups): Partial<FormOne> {
+  const catCodes = c.cats.map((r) => L.categories.byId.get(str(r.category_id))).filter(Boolean) as FormOne["categories"];
+  const other = c.cats.find((r) => L.categories.byId.get(str(r.category_id)) === "other");
+  const otherProd = c.prodCats.find((r) => L.productCategories.byId.get(str(r.product_category_id)) === "other");
+  const services = [...c.services]
+    .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
+    .map((s) => ({ name: str(s.name), note: str(s.short_description), priceType: str(s.price_type) as FormOne["services"][number]["priceType"], price: str(s.price) }));
+  return {
+    businessId: str(b.id),
+    slug: str(b.slug),
+    slugEdited: true,
+    businessModel: str(b.business_model) as FormOne["businessModel"],
+    businessName: str(b.business_name),
+    description: str(b.description),
+    categories: catCodes,
+    otherCategory: str(other?.other_text),
+    primaryCategory: (L.categories.byId.get(str(b.primary_category_id)) ?? "") as FormOne["primaryCategory"],
+    allPets: Boolean(b.serves_all_pet_types),
+    petTypes: c.pets.map((r) => L.petTypes.byId.get(str(r.pet_type_id))).filter(Boolean) as string[],
+    primaryColour: str(b.brand_primary_color) || undefined,
+    secondaryColour: str(b.brand_secondary_color) || undefined,
+    logoPath: (b.logo_path as string | null) ?? null,
+    coverPath: (b.cover_image_path as string | null) ?? null,
+    fulfilmentModes: (b.fulfilment_modes as string[] | null) ?? [],
+    deliveryRadiusKm: str(b.delivery_radius_km),
+    productCategories: c.prodCats.map((r) => L.productCategories.byId.get(str(r.product_category_id))).filter(Boolean) as string[],
+    otherProductCategory: str(otherProd?.other_text),
+    serviceModes: (b.service_modes as string[] | null) ?? [],
+    serviceAreaKm: str(b.service_area_km),
+    services: services.length > 0 ? services : [{ name: "", note: "", priceType: "fixed", price: "" }],
+    locationTypes: ((b.location_types as string[] | null) ?? []).length > 0 ? (b.location_types as string[]) : ["physical_store"],
+    addressLine1: str(b.address_line1),
+    area: str(b.area),
+    city: str(b.city),
+    state: str(b.state),
+    pinCode: str(b.pin_code),
+    latitude: b.latitude === null || b.latitude === undefined ? null : Number(b.latitude),
+    longitude: b.longitude === null || b.longitude === undefined ? null : Number(b.longitude),
+    hours: c.hours.length > 0 ? hoursFromRows(c.hours) : undefined,
+    phone: str(b.primary_phone),
+    whatsappSameAsPhone: b.whatsapp_same_as_primary === null || b.whatsapp_same_as_primary === undefined ? true : Boolean(b.whatsapp_same_as_primary),
+    whatsapp: b.whatsapp_same_as_primary ? "" : str(b.whatsapp_number),
+  };
+}
+
+export { lookups as loadLookups };
