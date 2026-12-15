@@ -78,6 +78,8 @@ describe("navForRole", () => {
       "Content Reports",
       "AI Reports",
       "Trust Review",
+      "Business Directory",
+      "Business Verification",
       "Blogs",
       "Fundraisers",
       "Team Messages",
@@ -105,6 +107,12 @@ describe("navForRole", () => {
       .filter((item) => !ADMIN_ROLES.some((role) => (item.roles as readonly AdminRole[]).includes(role)))
       .map((item) => item.label);
     expect(orphans).toEqual([]);
+  });
+
+  it("keeps each heading's entries together, so no heading shows twice", () => {
+    const groups = adminNav.map((item) => item.group).filter((group) => group !== null);
+    const runs = groups.filter((group, i) => group !== groups[i - 1]);
+    expect(new Set(runs).size).toBe(runs.length);
   });
 
   it("does not narrow the shared adminNav array", () => {

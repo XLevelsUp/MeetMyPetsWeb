@@ -153,8 +153,10 @@ function AccountActions({ account, role }: { account: AccountDetail; role: Admin
   );
 }
 
-export function UserDetail({ id, role }: { id: string; role: AdminRole }) {
+export function UserDetail({ id, role, back }: { id: string; role: AdminRole; back?: { href: string; label: string } }) {
   const account = useAccountDetail(id);
+  const backHref = back?.href ?? "/users";
+  const backLabel = back?.label ?? copy.users.detail.back;
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
 
   if (account.isPending) {
@@ -202,8 +204,8 @@ export function UserDetail({ id, role }: { id: string; role: AdminRole }) {
   if (account.isError) {
     return (
       <QueryErrorCard message={account.error.message} onRetry={() => account.refetch()}>
-        <Button variant="ghost" size="sm" render={<Link href="/users" />}>
-          {copy.users.detail.back}
+        <Button variant="ghost" size="sm" render={<Link href={backHref} />}>
+          {backLabel}
         </Button>
       </QueryErrorCard>
     );
@@ -218,10 +220,10 @@ export function UserDetail({ id, role }: { id: string; role: AdminRole }) {
           variant="ghost"
           size="sm"
           className="w-fit gap-2 px-2"
-          render={<Link href="/users" />}
+          render={<Link href={backHref} />}
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          {copy.users.detail.back}
+          {backLabel}
         </Button>
 
         <div className="flex flex-wrap items-center justify-between gap-4">

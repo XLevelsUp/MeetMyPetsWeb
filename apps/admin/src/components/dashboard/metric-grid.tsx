@@ -10,6 +10,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
+import { Fragment } from "react";
 
 import { AcquisitionChart } from "@/components/dashboard/acquisition-chart";
 import { ChartSkeleton, MetricGridSkeleton } from "@/components/dashboard/dashboard-skeleton";
@@ -55,6 +57,12 @@ const metricIcons: Record<MetricKey, LucideIcon> = {
   pendingVerifications: BadgeCheck,
   openReports: Flag,
   likeRate: ThumbsUp,
+};
+
+// Queue cards open the queue they count; the dashboard's roles can open both pages.
+const metricLinks: Partial<Record<MetricKey, string>> = {
+  pendingVerifications: "/verifications",
+  openReports: "/reports",
 };
 
 /** The one metric that is a rate, not a count. */
@@ -104,17 +112,30 @@ export function MetricGrid({ initialRange }: { initialRange: AnalyticsRangeQuery
             <div className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {/* Standing facts first: a moderator's workload is what they came for. */}
               <OperationsCards ops={summary.data.operations} />
-              {(Object.keys(metricIcons) as MetricKey[]).map((key) => (
-                <MetricCard
-                  key={key}
-                  label={copy.dashboard.metrics[key]}
-                  metric={summary.data.metrics[key]}
-                  icon={metricIcons[key]}
-                  comparison={comparison}
-                  scope={resolved.allTime ? "allTime" : metricScope[key]}
-                  format={PERCENT_METRICS.has(key) ? "percent" : "number"}
-                />
-              ))}
+              {(Object.keys(metricIcons) as MetricKey[]).map((key) => {
+                const card = (
+                  <MetricCard
+                    label={copy.dashboard.metrics[key]}
+                    metric={summary.data.metrics[key]}
+                    icon={metricIcons[key]}
+                    comparison={comparison}
+                    scope={resolved.allTime ? "allTime" : metricScope[key]}
+                    format={PERCENT_METRICS.has(key) ? "percent" : "number"}
+                  />
+                );
+                const href = metricLinks[key];
+                return href ? (
+                  <Link
+                    key={key}
+                    href={href}
+                    className="h-full rounded-xl transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {card}
+                  </Link>
+                ) : (
+                  <Fragment key={key}>{card}</Fragment>
+                );
+              })}
             </div>
           </div>
           {/* Breakdowns that were once single cards, now charts each viewer can switch type on. */}

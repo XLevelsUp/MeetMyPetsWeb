@@ -261,6 +261,47 @@ write their own audit rows — see schema-notes → Team messages.
 
 ### Phase 4 — Business Directory & Monetization
 
+- ✅ **Business Directory** — built 2026-12-15. `/businesses` and
+  `/businesses/[id]` over the backend's `business` schema (Spots registrations,
+  **Staging only** — Production shows "not set up on this database yet").
+  Adapter `lib/businesses.ts`, gated by `BUSINESS_ROLES` (super_admin,
+  moderator). Sidebar now has headings: Users & Pets / Business / Website &
+  Outreach. Content Reports and Copywriting are still placeholders.
+  List has count boxes (`/businesses/counts`). Detail adds Suspend / Lift
+  suspension (same `set_status` RPC as Verification), a link into the review
+  queue, owner account link, locked legal owner name, missing-documents
+  warning and `review_log` history, all reused from the Verification pane.
+- ✅ **Business Verification** — built 2026-12-15. `/business-verifications`:
+  counts (waiting, waiting 3+ days, changes needed, verified, suspended), queue
+  oldest-first by `submitted_at`, review pane with required documents (backend
+  §4 rules), document open (`business-document` Edge Function, reason-gated),
+  owner-name unlock (`admin-decrypt`), accept/reject documents
+  (`review_document`) and verify / ask for changes / suspend / lift
+  (`set_status`). Adapter `lib/business-review.ts`; `p_actor_id` always comes
+  from the verified session. The RPCs audit and push; the panel writes no audit
+  rows itself. Verify stays disabled until every required document is accepted
+  and none is pending.
+  Added later: change requests (`review_change_request`, before → after,
+  new owner name via the same audited unlock), business profile in the pane,
+  tick-list quick reasons in every reason dialog, duplicate GST/phone/email warning, owner-account warning
+  (deleted / restricted / not active), "Resubmitted" badge with the last
+  reason, and category / state / needs-licence filters.
+  ⚠️ Known limit (deferred): the "Needs a licence" and "Change requests"
+  filters pass an id list in the URL (`idFilter` in `lib/business-review.ts`)
+  and fail at roughly 200–400 matches. Fix before that: filter with embedded
+  inner joins (`business_categories!inner`, `change_requests!inner`).
+- ✅ **Dashboard → Business tab** — built 2026-12-15. `/?view=business`, tabs
+  "Pet app | Business". One read-only endpoint
+  `/api/v1/admin/analytics/businesses` (`lib/business-dashboard.ts`):
+  clickable counts, needs-attention queue head, registration funnel, average
+  review time (last 90 days), registered/verified per week (last 12 weeks, no
+  range filter), by category, and the Pet app's India map (state → district
+  drill-down, `buildLocationBreakdown` fed by business pin / typed state).
+  No audit-log feed on the dashboard (product decision).
+  Production returns `available: false` and the tab shows a calm notice.
+  Staff actions must go through the backend's `business.*` RPCs, which write
+  their own audit rows — never update the tables directly.
+
 - **Directory CRUD**: vets/groomers/trainers/stores/photographers; license
   document review; status toggles (Active / Pending / Suspended / Featured).
 - **Sponsored placements**: `featured_until` timestamps + `featured_rank`
