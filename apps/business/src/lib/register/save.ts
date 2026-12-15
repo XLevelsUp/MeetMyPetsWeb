@@ -1,5 +1,6 @@
 import { decryptText, documentAad, encryptFile, encryptText, fromBase64, importKey, ownerNameAad } from "@/lib/cipher";
 import { hasShop, isOnlineOnly, isVet, licencesNeeded, offersServices, sellsProducts, type FormFiles, type FormOne, type Optional, type StepId } from "@/lib/register/form-state";
+import { site } from "@/config/business";
 import { browserClient } from "@/lib/supabase/browser";
 
 // Saves the registration to Staging, following business-backend.md §3–§8 (tables, storage, encryption).
@@ -18,21 +19,32 @@ type DbError = { code?: string; message?: string; details?: string | null };
 const biz = () => browserClient().schema("business");
 const storage = () => browserClient().storage;
 
+const NO_SIGNAL = "We couldn't reach our server. Check your internet connection and try again.";
+const CONTACT = `If it keeps happening, email us at ${site.reportEmail}.`;
+
+// Each database error gets a message that says what really happened; the raw error goes to the browser console.
 function friendly(error: DbError): SaveError {
+  console.warn("Save failed:", error);
+  const code = error.code ?? "";
   const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
-  if (text.includes("slug")) return new SaveError("This website address can't be used. It may be taken; try adding your area, like happy-paws-chennai.");
-  if (error.code === "42501" && text.includes("locked_field")) return new SaveError("Some details are locked while our team reviews your business.");
-  if (error.code === "42501") return new SaveError("You're not allowed to change this. Log in again and try once more.");
-  if (error.code === "23514") return new SaveError("Some details aren't in the right format. Check this step and try again.");
-  return new SaveError("We couldn't save your details. Check your connection and try again.");
+  if (text.includes("failed to fetch") || text.includes("networkerror") || text.includes("load failed")) return new SaveError(NO_SIGNAL);
+  if (["PGRST106", "PGRST205", "PGRST202", "42P01", "42883", "3F000"].includes(code)) return new SaveError(`Business registration isn't available on this site yet. ${CONTACT}`);
+  if (text.includes("slug")) return new SaveError("This website address is already taken. Try adding your area, like happy-paws-chennai.");
+  if (code === "23505" && text.includes("email")) return new SaveError("This email is already used by another business.");
+  if (code === "23502" || code === "PGRST301" || code === "PGRST303") return new SaveError("Your sign-in has expired or isn't complete. Sign out, sign in again and try once more.");
+  if (code === "42501" && text.includes("locked_field")) return new SaveError("Some details are locked while our team reviews your business.");
+  if (code === "42501") return new SaveError("You don't have permission to change this business. Sign in with the email you registered with.");
+  if (code === "23514") return new SaveError("Some details aren't in the right format. Check this step and try again.");
+  return new SaveError(`Something went wrong on our side, and this step wasn't saved. Please try again. ${CONTACT}`);
 }
 
 async function run(query: PromiseLike<{ error: DbError | null; data?: unknown }>): Promise<{ data: unknown }> {
   let result: { error: DbError | null; data?: unknown };
   try {
     result = await query;
-  } catch {
-    throw new SaveError("We couldn't reach the server. Check your connection and try again.");
+  } catch (e) {
+    console.warn("Save request failed:", e);
+    throw new SaveError(NO_SIGNAL);
   }
   if (result.error) throw friendly(result.error);
   return { data: result.data };
@@ -332,7 +344,7 @@ export function stepForMissing(items: string[]): StepId {
 // Last step: documents, Terms, then submit_for_review (the website goes live, documents go to staff).
 export async function submitBusiness(f: FormOne, files: FormFiles): Promise<void> {
   const businessId = f.businessId;
-  if (!businessId) throw new SaveError("Your draft wasn't saved yet. Go back to step 1 and press Next.");
+  if (!businessId) throw new SaveError("Your business wasn't saved yet. Go back to \"Your business\" and press Next.");
   await run(biz().from("documents").delete().eq("business_id", businessId));
   if (hasShop(f) && files.storefrontPhoto) await uploadDocument(businessId, "storefront_photo", files.storefrontPhoto);
   if (f.noGst && files.idProof) await uploadDocument(businessId, "pan_or_id_proof", files.idProof);

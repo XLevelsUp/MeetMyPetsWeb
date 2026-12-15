@@ -73,7 +73,7 @@ afterEach(() => {
  */
 const REAL_TIMESTAMP_COLUMNS: Record<string, string[]> = {
   "identity.accounts": ["created_at", "updated_at", "deleted_at", "last_activity_at", "last_login_at"],
-  "identity.account_verifications": ["created_at", "verified_at"],
+  "pets.pet_certificates": ["created_at", "reviewed_at", "issued_at", "expires_at", "next_due_at"],
   "pets.pets": ["created_at", "updated_at", "deleted_at", "temporary_banned_at", "temporary_ban_until"],
   "matching.matches": ["matched_at", "ended_at", "updated_at"],
   "matching.pet_likes": ["created_at"],
@@ -101,7 +101,7 @@ describe("analytics filters only reference columns that exist", () => {
       "pets.pets": { count: 55, rows: [] },
       "matching.matches": { count: 50 },
       "chat.conversations": { count: 12 },
-      "identity.account_verifications": { count: 0 },
+      "pets.pet_certificates": { count: 0 },
       "matching.pet_reports": { count: 13 },
     });
     holder.reference = makeSupabaseMock({ "pets.species": { rows: [] } });
@@ -132,7 +132,7 @@ describe("analytics filters only reference columns that exist", () => {
       "pets.pets": { count: 1, rows: [] },
       "matching.matches": { count: 1 },
       "chat.conversations": { count: 1 },
-      "identity.account_verifications": { count: 0 },
+      "pets.pet_certificates": { count: 0 },
       "matching.pet_reports": { count: 0 },
     });
     holder.reference = makeSupabaseMock({ "pets.species": { rows: [] } });
@@ -166,7 +166,7 @@ describe("fetchAnalyticsSummary", () => {
       "pets.pets": { count: 55, rows: [{ species_id: "d" }, { species_id: "d" }, { species_id: "c" }] },
       "matching.matches": { count: 50 },
       "chat.conversations": { count: 12 },
-      "identity.account_verifications": { count: 0 },
+      "pets.pet_certificates": { count: 0 },
       "matching.pet_reports": { count: 13 },
     });
     holder.reference = makeSupabaseMock({
@@ -199,7 +199,7 @@ describe("fetchAnalyticsSummary", () => {
       "pets.pets": { count: 0, rows: [] },
       "matching.matches": { count: 0 },
       "chat.conversations": { count: 0 },
-      "identity.account_verifications": { count: 0 },
+      "pets.pet_certificates": { count: 0 },
       "matching.pet_reports": { count: 0 },
     });
     holder.reference = makeSupabaseMock({ "pets.species": { rows: [] } });
@@ -357,7 +357,7 @@ describe("likeRate", () => {
       "pets.pets": { count: 1, rows: [] },
       "matching.matches": { count: 1 },
       "chat.conversations": { count: 1 },
-      "identity.account_verifications": { count: 0 },
+      "pets.pet_certificates": { count: 0 },
       "matching.pet_reports": { count: 0 },
       "matching.pet_likes": { count: swipeCount },
     });

@@ -36,7 +36,10 @@ export function ListToolbar({
   hasFilters = false,
   onClear,
   searchPlaceholder = copy.users.searchPlaceholder,
+  statusLabels = copy.users.statusOptions,
 }: {
+  // Display names for the status values; Business Directory passes its own.
+  statusLabels?: Record<string, string>;
   searchPlaceholder?: string;
   /** Read once — the input owns its value from then on. */
   initialSearch: string;
@@ -85,13 +88,13 @@ export function ListToolbar({
           <Select value={status} onValueChange={(value) => onStatusChange(value ?? "all")}>
             <SelectTrigger id="list-status" className="w-40">
               <SelectValue>
-                {(val: string) => copy.users.statusOptions[val as StatusKey] ?? val}
+                {(val: string) => statusLabels[val as StatusKey] ?? val}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {statusOptions.map((option) => (
                 <SelectItem key={option} value={option}>
-                  {copy.users.statusOptions[option as StatusKey]}
+                  {statusLabels[option as StatusKey] ?? option}
                 </SelectItem>
               ))}
             </SelectContent>

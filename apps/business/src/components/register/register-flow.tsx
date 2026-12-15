@@ -292,7 +292,8 @@ function Flow() {
   }
 
   function failed(e: unknown) {
-    const problem = e instanceof SaveError ? e : new SaveError("We couldn't save your details. Try again.");
+    if (!(e instanceof SaveError)) console.warn("Save failed:", e);
+    const problem = e instanceof SaveError ? e : new SaveError(`Something went wrong on our side, and this step wasn't saved. Please try again. If it keeps happening, email us at ${site.reportEmail}.`);
     setSaveProblem({ message: problem.message, missing: problem.missing });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }

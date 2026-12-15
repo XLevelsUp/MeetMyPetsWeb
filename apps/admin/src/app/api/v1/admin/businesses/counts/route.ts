@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+
+import { apiError } from "@/lib/api-errors";
+import { getBusinessCounts } from "@/lib/businesses";
+import { requireRole } from "@/lib/dal";
+import { BUSINESS_ROLES } from "@/lib/roles";
+
+export const dynamic = "force-dynamic";
+
+// Totals for the count boxes above the directory list.
+export async function GET() {
+  const session = await requireRole(...BUSINESS_ROLES);
+  if (!session.ok) {
+    const status = session.reason === "unauthenticated" ? 401 : 403;
+    return apiError({ error: session.reason, message: session.message }, { status });
+  }
+
+  const result = await getBusinessCounts();
+  if (!result.ok) {
+    return apiError({ error: result.reason, message: result.message }, { status: result.reason === "unavailable" ? 503 : 500 });
+  }
+  return NextResponse.json(result.data);
+}

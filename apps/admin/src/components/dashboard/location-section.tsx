@@ -29,7 +29,8 @@ import { useLocationBreakdown } from "@/hooks/use-analytics";
 import type { LocationBreakdown } from "@/lib/api-contract";
 import { INDIA_STATE_NAMES } from "@/lib/geo/state-names";
 
-const t = copy.dashboard.location;
+const defaultText = copy.dashboard.location;
+export type LocationText = Record<keyof typeof defaultText, string>;
 const MAX_LISTED = 6;
 
 type View = "india" | "state";
@@ -132,7 +133,9 @@ export function LocationSection() {
   return <LocationCard data={query.data} />;
 }
 
-export function LocationCard({ data }: { data: LocationBreakdown }) {
+// `text` swaps the wording (e.g. "businesses" instead of "users"); `showSources` hides the GPS-vs-typed footer.
+export function LocationCard({ data, text, showSources = true }: { data: LocationBreakdown; text?: Partial<LocationText>; showSources?: boolean }) {
+  const t: LocationText = { ...defaultText, ...text };
   const [view, setView] = useState<View>("india");
   const [picked, setPicked] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -244,6 +247,7 @@ export function LocationCard({ data }: { data: LocationBreakdown }) {
                     byDistrict={data.byDistrict}
                     onSelectState={openState}
                     onError={onMapError}
+                    labels={t}
                   />
                 )}
               </div>
@@ -321,18 +325,22 @@ export function LocationCard({ data }: { data: LocationBreakdown }) {
             <dt className="sr-only">{t.title}</dt>
             <dd className="font-medium text-foreground">{coverage}</dd>
           </div>
-          <div className="flex gap-1">
-            <dt>{t.fromGps}</dt>
-            <dd className="tabular-nums">{fmt(data.fromCoordinates)}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>{t.fromText}</dt>
-            <dd className="tabular-nums">{fmt(data.fromText)}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt>{t.outsideIndia}</dt>
-            <dd className="tabular-nums">{fmt(data.outsideIndia)}</dd>
-          </div>
+          {showSources ? (
+            <>
+              <div className="flex gap-1">
+                <dt>{t.fromGps}</dt>
+                <dd className="tabular-nums">{fmt(data.fromCoordinates)}</dd>
+              </div>
+              <div className="flex gap-1">
+                <dt>{t.fromText}</dt>
+                <dd className="tabular-nums">{fmt(data.fromText)}</dd>
+              </div>
+              <div className="flex gap-1">
+                <dt>{t.outsideIndia}</dt>
+                <dd className="tabular-nums">{fmt(data.outsideIndia)}</dd>
+              </div>
+            </>
+          ) : null}
           <div className="flex gap-1">
             <dt>{t.unknown}</dt>
             <dd className="tabular-nums">{fmt(data.unknown)}</dd>

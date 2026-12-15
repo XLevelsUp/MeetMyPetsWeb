@@ -76,7 +76,8 @@ const TABLES = {
    */
   matches: { schema: "matching", table: "matches", createdColumn: "matched_at" },
   chats: { schema: "chat", table: "conversations" },
-  verifications: { schema: "identity", table: "account_verifications" },
+  // The certificate queue the Verifications page reviews (status CHECK: pending/approved/rejected).
+  verifications: { schema: "pets", table: "pet_certificates" },
   swipes: { schema: "matching", table: "pet_likes" },
   reports: { schema: "matching", table: "pet_reports" },
   /** The AI moderation queue — a newer schema, guarded by its own try/catch. */
@@ -401,8 +402,7 @@ export async function fetchAnalyticsSummary(
       stockMetric(TABLES.pets, (q) => q.eq("status", "active")),
       stockMetric(TABLES.matches),
       activeChatsMetric(),
-      // Table is empty today; "pending" is the assumed FastAPI status value —
-      // recheck when the first real verification lands.
+      // Same table and status as the Verifications page's waiting queue.
       queueMetric(TABLES.verifications, "pending"),
       // The backend's own table (adopted 2026-08-15 — we no longer plan our
       // own). "pending" here is CHECK-constrained, not assumed.

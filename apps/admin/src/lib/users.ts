@@ -150,7 +150,7 @@ function isActive(row: RestrictionRow, now = Date.now()): boolean {
  * Fetches active restrictions for a set of targets and returns the
  * highest-precedence one per target id.
  */
-async function activeRestrictionsFor(
+export async function activeRestrictionsFor(
   targetType: "account" | "pet",
   ids: string[],
 ): Promise<Map<string, Restriction>> {

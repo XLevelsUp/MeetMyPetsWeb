@@ -9,7 +9,7 @@ import { copy } from "@/config/admin";
 import type { LocationBreakdown } from "@/lib/api-contract";
 import { indiaStateFeatures, stateDistrictFeatures } from "@/lib/geo/india";
 
-const t = copy.dashboard.location;
+const defaultText = copy.dashboard.location;
 
 export type LocationMapProps = {
   view: "india" | "state";
@@ -18,6 +18,8 @@ export type LocationMapProps = {
   byDistrict: LocationBreakdown["byDistrict"];
   onSelectState: (state: string) => void;
   onError: () => void;
+  // Screen-reader labels; default to the pet-app wording.
+  labels?: { mapLabel: string; stateMapLabel: string; districtsLoading: string };
 };
 
 // Reports from an effect: telling the parent during render would update it mid-render.
@@ -27,7 +29,8 @@ function ReportError({ onError }: { onError: () => void }) {
 }
 
 /** Lazily loaded with the map libraries: India by state, or one state by district. */
-export default function LocationMap({ view, state, byState, byDistrict, onSelectState, onError }: LocationMapProps) {
+export default function LocationMap({ view, state, byState, byDistrict, onSelectState, onError, labels }: LocationMapProps) {
+  const t = labels ?? defaultText;
   const indiaFeatures = useMemo(() => indiaStateFeatures(), []);
   const stateCounts = useMemo(() => new Map(byState.map((r) => [r.state, r.count])), [byState]);
   const districtCounts = useMemo(
