@@ -20,13 +20,16 @@ export function contentSecurityPolicy(options: { supabaseUrl?: string; isDev?: b
   const withSupabase = (...sources: string[]) => [...sources, ...(supabase ? [supabase] : [])].join(" ");
   // Cloudflare Turnstile (the robot check in the register pop-up) loads a script and an iframe from here.
   const turnstile = "https://challenges.cloudflare.com";
+  // The location step's map: OpenStreetMap tiles (images) and its Nominatim address search.
+  const mapTiles = "https://tile.openstreetmap.org";
+  const addressSearch = "https://nominatim.openstreetmap.org";
 
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline' ${turnstile}${options.isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src ${withSupabase("'self'", "data:", "blob:")}`,
-    `connect-src ${[withSupabase("'self'"), turnstile, ...(supabaseWs ? [supabaseWs] : [])].join(" ")}`,
+    `img-src ${withSupabase("'self'", "data:", "blob:", mapTiles)}`,
+    `connect-src ${[withSupabase("'self'"), turnstile, addressSearch, ...(supabaseWs ? [supabaseWs] : [])].join(" ")}`,
     `frame-src ${turnstile}`,
     "font-src 'self'",
     "object-src 'none'",

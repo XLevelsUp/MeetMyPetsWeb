@@ -12,7 +12,7 @@ export default function RegisterPage() {
     <>
       <header className="relative z-10 border-b bg-canvas/80 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-          <Link href="/" aria-label="Spots home" className="rounded-sm">
+          <Link href="/" aria-label="PetSpots home" className="rounded-sm">
             <Logo />
           </Link>
           <Link
@@ -20,7 +20,7 @@ export default function RegisterPage() {
             className="inline-flex h-11 items-center gap-1.5 rounded-control px-3 text-[15px] font-semibold text-ink-muted hover:bg-surface-subtle hover:text-ink"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
-            <span className="hidden sm:inline">Back to Spots</span>
+            <span className="hidden sm:inline">Back to PetSpots</span>
             <span className="sm:hidden">Back</span>
           </Link>
         </div>

@@ -285,7 +285,7 @@ export function validateStep(step: StepId, f: FormOne): Errors {
       if (!f.city.trim()) e.city = "Enter your city.";
       if (!f.state) e.state = "Choose your state.";
       if (!PIN_RE.test(f.pinCode.trim())) e.pinCode = "Enter a 6-digit PIN code.";
-      if (f.latitude === null || f.longitude === null) e.mapPin = "Add your location so pet owners nearby can find you.";
+      if (f.latitude === null || f.longitude === null) e.mapPin = "Place your business on the map: search the address, paste a Google Maps link, or tap the map.";
     }
     if (!f.whatsappSameAsPhone && f.whatsapp.trim() && !PHONE_RE.test(f.whatsapp.trim())) e.whatsapp = "Enter a WhatsApp number with 10 digits.";
   }
