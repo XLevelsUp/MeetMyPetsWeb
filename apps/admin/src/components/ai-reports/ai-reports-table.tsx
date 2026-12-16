@@ -194,6 +194,7 @@ function AiReportRow({ row }: { row: AiDecisionSummary }) {
         )}
         <AiOwnerDialog
           accountId={row.subject.accountId}
+          reportId={row.id}
           email={row.subject.ownerEmail}
           open={ownerOpen}
           onOpenChange={setOwnerOpen}

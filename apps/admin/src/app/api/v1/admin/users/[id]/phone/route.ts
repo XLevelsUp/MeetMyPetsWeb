@@ -4,17 +4,17 @@ import { copy } from "@/config/admin";
 import { apiError } from "@/lib/api-errors";
 import { requireRole } from "@/lib/dal";
 import { isEncryptedDataOn, isValidUnlockReason, unlockValues } from "@/lib/locked-data";
-import { PERSONAL_DATA_UNLOCK_ROLES } from "@/lib/roles";
+import { PHONE_UNLOCK_ROLES } from "@/lib/roles";
 import { combinePhone, getPhoneRef } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
 const PHONE_FIELD = "phone_number";
 
-// Unlocks one person's phone through admin-decrypt; only super admins may, and the backend audits first.
+// Unlocks one person's phone (alone, as the backend requires for moderators) through admin-decrypt, which audits first.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const errors = copy.users.unlockPhone.errors;
-  const session = await requireRole(...PERSONAL_DATA_UNLOCK_ROLES);
+  const session = await requireRole(...PHONE_UNLOCK_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError({ error: session.reason, message: status === 403 ? errors.forbidden : session.message }, { status });

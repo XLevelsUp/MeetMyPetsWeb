@@ -108,9 +108,11 @@ export function useAccountDetail(id: string) {
   });
 }
 
-// Super admin only; each call writes one audit row on the backend, so it runs only when asked.
+// Each call writes one audit row on the backend, so it runs only when asked.
 export function useUnlockPhone(accountId: string) {
   return useMutation({
+    // The number lives only in the field's own state; don't keep a copy in the mutation cache.
+    gcTime: 0,
     mutationFn: async (reason: string) => {
       const res = await fetch(`/api/v1/admin/users/${accountId}/phone`, {
         method: "POST",
