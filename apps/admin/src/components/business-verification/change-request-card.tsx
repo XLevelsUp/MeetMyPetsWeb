@@ -27,10 +27,10 @@ export function ChangeRequestCard({ request, documents }: { request: ChangeReque
   const d = action === "accept" ? dialogs.acceptChange : dialogs.rejectChange;
 
   return (
-    <Card className="border-sky-300/60 dark:border-sky-700/50">
+    <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionTitle icon={FilePen} tone="change">
+          <SectionTitle icon={FilePen}>
             {text.title}
           </SectionTitle>
           <span className="text-xs text-muted-foreground">

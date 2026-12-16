@@ -692,21 +692,21 @@ export function StepVerification({ f, set, files, setFile, errors }: StepProps) 
           <p className="rounded-control bg-surface-subtle p-3 text-[15px] text-ink">No documents are needed for your business. You can add business proof in the optional details.</p>
         ) : null}
         {hasShop(f) ? (
-          <Field label="Shop front photo" name="storefrontPhoto" required error={errors.storefrontPhoto}>
+          <Field label="Shop front photo" name="storefrontPhoto" optional error={errors.storefrontPhoto}>
             {({ id, describedBy, invalid }) => (
               <FileField id={id} kind="document" file={files.storefrontPhoto} onChange={(file) => setFile("storefrontPhoto", file)} check={documentProblem} accept={DOC_ACCEPT} requirements="JPEG or PDF · up to 10 MB" invalid={invalid} describedBy={describedBy} />
             )}
           </Field>
         ) : null}
         {f.noGst ? (
-          <Field label="PAN card or ID proof" name="idProof" required error={errors.idProof}>
+          <Field label="PAN card or ID proof" name="idProof" optional error={errors.idProof}>
             {({ id, describedBy, invalid }) => (
               <FileField id={id} kind="document" file={files.idProof} onChange={(file) => setFile("idProof", file)} check={documentProblem} accept={DOC_ACCEPT} requirements="JPEG or PDF · up to 10 MB" invalid={invalid} describedBy={describedBy} />
             )}
           </Field>
         ) : null}
         {licences.length > 0 ? (
-          <Field label={licences.map((l) => l.licence).join(" or ")} name="licence" required error={errors.licence}>
+          <Field label={licences.map((l) => l.licence).join(" or ")} name="licence" optional error={errors.licence}>
             {({ id, describedBy, invalid }) => (
               <FileField id={id} kind="document" file={files.licence} onChange={(file) => setFile("licence", file)} check={documentProblem} accept={DOC_ACCEPT} requirements="JPEG or PDF · up to 10 MB" invalid={invalid} describedBy={describedBy} />
             )}
