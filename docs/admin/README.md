@@ -290,6 +290,13 @@ write their own audit rows — see schema-notes → Team messages.
   filters pass an id list in the URL (`idFilter` in `lib/business-review.ts`)
   and fail at roughly 200–400 matches. Fix before that: filter with embedded
   inner joins (`business_categories!inner`, `change_requests!inner`).
+- ✅ **Moderator phone unlock** — built 2026-12-16. Moderators get "Show
+  phone number" on a user page (`PHONE_UNLOCK_ROLES`); DOB and location stay
+  super admin only. The backend allows it on Staging only so far; elsewhere a
+  moderator gets its 403 as "You don't have access to this". Reason is a dropdown (report / verifying /
+  user asked / Other); links from Content Reports, AI Reports and Trust add
+  `?ref=kind:id`, which is appended to the audited reason
+  (`lib/phone-unlock.ts`). The number lives only in component state.
 - ✅ **Dashboard → Business tab** — built 2026-12-15. `/?view=business`, tabs
   "Pet app | Business". One read-only endpoint
   `/api/v1/admin/analytics/businesses` (`lib/business-dashboard.ts`):

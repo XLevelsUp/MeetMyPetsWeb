@@ -36,6 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { copy } from "@/config/admin";
 import { useResolveReport } from "@/hooks/use-reports";
 import { reasonSchema } from "@/lib/contract-shared";
+import { withReasonRef } from "@/lib/phone-unlock";
 import { REPEAT_OFFENDER_MIN, REPORT_RESOLUTIONS, type ReportResolution } from "@/lib/report-constants";
 import type { ReportSummary } from "@/lib/reports-contract";
 import { cn } from "@/lib/utils";
@@ -231,7 +232,7 @@ export function ReportDetailDialog({ report }: { report: ReportSummary }) {
                     <span className="text-muted-foreground">Owner Account</span>
                     {report.reportedOwnerAccountId ? (
                       <Link
-                        href={`/users/${report.reportedOwnerAccountId}`}
+                        href={withReasonRef(`/users/${report.reportedOwnerAccountId}`, "report", report.id)}
                         className="text-primary hover:underline font-medium truncate max-w-[190px]"
                         title={report.reportedOwnerEmail ?? report.reportedOwnerAccountId}
                       >

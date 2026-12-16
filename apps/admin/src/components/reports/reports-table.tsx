@@ -40,6 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { copy } from "@/config/admin";
+import { withReasonRef } from "@/lib/phone-unlock";
 import { useUrlSyncedQuery } from "@/hooks/use-url-query";
 import { useReports /* , useResolveReport */ } from "@/hooks/use-reports";
 import {
@@ -220,7 +221,7 @@ export function ReportsTable({ initialQuery }: { initialQuery: ReportsQuery }) {
                         </span>
                         {report.reportedOwnerAccountId ? (
                           <Link
-                            href={`/users/${report.reportedOwnerAccountId}`}
+                            href={withReasonRef(`/users/${report.reportedOwnerAccountId}`, "report", report.id)}
                             className="block text-xs text-muted-foreground underline-offset-4 hover:underline hover:text-foreground"
                           >
                             {report.reportedOwnerEmail ?? copy.reports.detailDialog.openAccount}

@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/config/admin";
 import { useAccountDetail } from "@/hooks/use-users";
+import { withReasonRef } from "@/lib/phone-unlock";
 import { trustStatusFor } from "@/lib/trust-constants";
 
 const r = copy.aiReports.owner;
@@ -60,11 +61,14 @@ function Stat({
  */
 export function AiOwnerDialog({
   accountId,
+  reportId,
   email,
   open,
   onOpenChange,
 }: {
   accountId: string;
+  // The AI report being reviewed, carried into the phone-unlock reason on the user page.
+  reportId?: string;
   email: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -174,7 +178,7 @@ export function AiOwnerDialog({
 
         {/* mx-0 mb-0 cancels DialogFooter's negative margins, which assume a p-4 parent. */}
         <DialogFooter className="mx-0 mb-0 rounded-none border-t bg-muted/40 px-6 py-4">
-          <Button variant="outline" render={<Link href={`/users/${accountId}`} />}>
+          <Button variant="outline" render={<Link href={reportId ? withReasonRef(`/users/${accountId}`, "ai", reportId) : `/users/${accountId}`} />}>
             <ExternalLink className="size-4" aria-hidden="true" />
             {r.openFull}
           </Button>

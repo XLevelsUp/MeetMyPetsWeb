@@ -19,9 +19,9 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/config/admin";
-import { UnlockReasonForm } from "@/components/verifications/unlock-reason-form";
+import { PhoneReasonForm } from "@/components/users/phone-reason-form";
 import { useAccountAction, useAccountDetail, useUnlockPhone } from "@/hooks/use-users";
-import { canAct, PERSONAL_DATA_UNLOCK_ROLES, type AdminRole, type UserAction } from "@/lib/roles";
+import { canAct, type AdminRole, type UserAction } from "@/lib/roles";
 import type { AccountDetail } from "@/lib/users-contract";
 
 function formatDateTime(value: string | null): string {
@@ -44,8 +44,8 @@ function Field({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-// The phone exists only encrypted: super admins unlock it with a reason (audited), everyone else sees it is locked.
-function LockedPhoneField({ accountId, canUnlock }: { accountId: string; canUnlock: boolean }) {
+// The phone exists only encrypted: allowed roles open it with a picked reason (audited), everyone else sees it is locked.
+function LockedPhoneField({ accountId, canUnlock, reasonRef }: { accountId: string; canUnlock: boolean; reasonRef: string | null }) {
   const text = copy.users.unlockPhone;
   const unlock = useUnlockPhone(accountId);
   const [open, setOpen] = useState(false);
@@ -61,7 +61,7 @@ function LockedPhoneField({ accountId, canUnlock }: { accountId: string; canUnlo
           <span className="inline-flex flex-wrap items-center gap-2 text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Lock className="size-3.5" aria-hidden="true" />
-              {canUnlock ? copy.verifications.review.locked : text.superAdminOnly}
+              {canUnlock ? copy.verifications.review.locked : text.noAccess}
             </span>
             {canUnlock ? (
               <Button variant="outline" size="sm" className="h-7" onClick={() => setOpen(true)}>
@@ -77,13 +77,8 @@ function LockedPhoneField({ accountId, canUnlock }: { accountId: string; canUnlo
             <DialogHeader>
               <DialogTitle>{text.button}</DialogTitle>
             </DialogHeader>
-            <UnlockReasonForm
-              id={`phone-${accountId}`}
-              title={text.title}
-              hint={text.hint}
-              submitLabel={text.button}
-              pendingLabel={text.unlocking}
-              quickReason={text.quickReason}
+            <PhoneReasonForm
+              reasonRef={reasonRef}
               isPending={unlock.isPending}
               error={unlock.isError ? unlock.error.message : null}
               onSubmit={(reason) =>
@@ -94,7 +89,6 @@ function LockedPhoneField({ accountId, canUnlock }: { accountId: string; canUnlo
                   },
                 })
               }
-              compact
             />
           </DialogContent>
         </Dialog>
@@ -153,7 +147,19 @@ function AccountActions({ account, role }: { account: AccountDetail; role: Admin
   );
 }
 
-export function UserDetail({ id, role, back }: { id: string; role: AdminRole; back?: { href: string; label: string } }) {
+export function UserDetail({
+  id,
+  role,
+  back,
+  canUnlockPhone,
+  reasonRef,
+}: {
+  id: string;
+  role: AdminRole;
+  back?: { href: string; label: string };
+  canUnlockPhone: boolean;
+  reasonRef: string | null;
+}) {
   const account = useAccountDetail(id);
   const backHref = back?.href ?? "/users";
   const backLabel = back?.label ?? copy.users.detail.back;
@@ -279,7 +285,7 @@ export function UserDetail({ id, role, back }: { id: string; role: AdminRole; ba
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Email" value={data.email} />
             {data.phoneLocked ? (
-              <LockedPhoneField key={data.id} accountId={data.id} canUnlock={PERSONAL_DATA_UNLOCK_ROLES.includes(role)} />
+              <LockedPhoneField key={data.id} accountId={data.id} canUnlock={canUnlockPhone} reasonRef={reasonRef} />
             ) : (
               <Field label="Phone" value={data.phone} />
             )}
