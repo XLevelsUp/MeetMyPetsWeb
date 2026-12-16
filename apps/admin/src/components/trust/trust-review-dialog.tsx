@@ -52,6 +52,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { copy } from "@/config/admin";
 import { useTrustAction, useTrustLedger } from "@/hooks/use-trust";
 import { reasonSchema } from "@/lib/contract-shared";
+import { withReasonRef } from "@/lib/phone-unlock";
 import type { TrustEvent, TrustQueueEntry } from "@/lib/trust-contract";
 
 function getEventIcon(reason: string) {
@@ -200,7 +201,7 @@ export function TrustReviewDialog({
               )}
               {entry.ownerAccountId && (
                 <Link
-                  href={`/users/${entry.ownerAccountId}`}
+                  href={withReasonRef(`/users/${entry.ownerAccountId}`, "trust", entry.petId)}
                   target="_blank"
                   className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground font-medium underline-offset-4 hover:underline"
                 >

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Unlock phone: super admin only, one value with the account's phone AAD, and the readable country code put back in front.
+// Unlock phone: super admin or moderator, the phone alone with its AAD, and the country code put back in front.
 const requireRoleMock = vi.fn();
 const refMock = vi.fn();
 const fetchMock = vi.fn();
@@ -37,10 +37,28 @@ describe("unlock phone route", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is limited to super admins", async () => {
+  it("is limited to super admins and moderators", async () => {
     fetchMock.mockResolvedValue(Response.json({ results: { phone_number: { text: "1" } } }));
     await post({ reason: "Contacting this person" });
-    expect(requireRoleMock).toHaveBeenCalledWith("super_admin");
+    expect(requireRoleMock).toHaveBeenCalledWith("super_admin", "moderator");
+  });
+
+  it("lets a moderator unlock, still sending the phone alone", async () => {
+    requireRoleMock.mockResolvedValue({ ok: true, userId: "m", email: "m@x", role: "moderator" });
+    fetchMock.mockResolvedValue(Response.json({ results: { phone_number: { text: "9876543210" } } }));
+
+    const res = await post({ reason: "Calling about a report (content report #1a2b3c4d)" });
+
+    expect(requireRoleMock).toHaveBeenCalledWith("super_admin", "moderator");
+    expect(await res.json()).toEqual({ phone: "+91 9876543210" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).values.map((v: { name: string }) => v.name)).toEqual(["phone_number"]);
+  });
+
+  it("shows the plain no-access message when the backend refuses", async () => {
+    fetchMock.mockResolvedValue(Response.json({ error: "forbidden" }, { status: 403 }));
+    const res = await post({ reason: "Contacting this person" });
+    expect(res.status).toBe(403);
+    expect((await res.json()).message).toBe("You don't have access to this.");
   });
 
   it("unlocks the phone with its AAD and returns it with the country code", async () => {
@@ -56,11 +74,11 @@ describe("unlock phone route", () => {
     });
   });
 
-  it("a moderator is refused before the backend is called", async () => {
+  it("a role without access is refused before the backend is called", async () => {
     requireRoleMock.mockResolvedValue({ ok: false, reason: "forbidden", message: "no" });
     const res = await post({ reason: "Contacting this person" });
     expect(res.status).toBe(403);
-    expect((await res.json()).message).toBe("Only super admins can unlock phone numbers.");
+    expect((await res.json()).message).toBe("You don't have access to this.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

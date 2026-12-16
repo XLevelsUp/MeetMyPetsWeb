@@ -119,7 +119,8 @@ function LockedDocument({ certificateId, mimeType }: { certificateId: string; mi
   );
 }
 
-function DocumentCanvas({ url, mimeType }: { url: string; mimeType: string | null }) {
+// Exported for Business Verification, which unlocks its files the same way.
+export function DocumentCanvas({ url, mimeType }: { url: string; mimeType: string | null }) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   // `isDragging` is state, not just the ref, because the cursor style is read

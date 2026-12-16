@@ -62,11 +62,17 @@ export const FUNDRAISER_ROLES: readonly AdminRole[] = ["super_admin", "moderator
 /** Send, edit and delete "MeetMyPets Team" messages; the backend also refuses support. */
 export const TEAM_MESSAGE_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 
+// Business directory (Spots businesses); the backend's business staff RPCs also refuse support.
+export const BUSINESS_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
+
 /** Settings and admin-role management. */
 export const SETTINGS_ROLES: readonly AdminRole[] = ["super_admin"];
 
-// Unlock phone, date of birth and exact location; the backend's admin-decrypt refuses everyone else.
+// Unlock date of birth and exact location (and phone where moderator unlock is off); admin-decrypt refuses everyone else.
 export const PERSONAL_DATA_UNLOCK_ROLES: readonly AdminRole[] = ["super_admin"];
+
+// Unlock a phone number on its own; the backend allows moderators for the phone only, never with other fields.
+export const PHONE_UNLOCK_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 
 /**
  * Per-action allowlists for the moderation surface. Viewing is separate

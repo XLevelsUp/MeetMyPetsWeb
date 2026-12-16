@@ -44,6 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { copy } from "@/config/admin";
+import { withReasonRef } from "@/lib/phone-unlock";
 import { useTrustQueue } from "@/hooks/use-trust";
 import { useUrlSyncedQuery } from "@/hooks/use-url-query";
 import { canAct, type AdminRole } from "@/lib/roles";
@@ -351,7 +352,7 @@ export function TrustTable({
                           </span>
                           {entry.ownerAccountId ? (
                             <Link
-                              href={`/users/${entry.ownerAccountId}`}
+                              href={withReasonRef(`/users/${entry.ownerAccountId}`, "trust", entry.petId)}
                               className="block text-xs text-muted-foreground underline-offset-4 hover:underline hover:text-foreground"
                               title={`View owner profile (${entry.ownerEmail || entry.ownerAccountId})`}
                             >

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { MetricGrid } from "@/components/dashboard/metric-grid";
+import { DashboardTabs } from "@/components/dashboard/dashboard-tabs";
 import { copy } from "@/config/admin";
 import { analyticsRangeQuerySchema } from "@/lib/api-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
@@ -42,7 +42,10 @@ export default async function DashboardPage({
     <main className="flex-1 p-4 md:p-6">
       <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-3">
         <h1 className="font-heading text-2xl font-semibold">{copy.dashboard.title}</h1>
-        <MetricGrid initialRange={searchParamsToQuery(analyticsRangeQuerySchema, params)} />
+        <DashboardTabs
+          initialView={params.get("view") === "business" ? "business" : "pets"}
+          initialRange={searchParamsToQuery(analyticsRangeQuerySchema, params)}
+        />
       </div>
     </main>
   );

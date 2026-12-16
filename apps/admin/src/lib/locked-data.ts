@@ -51,7 +51,7 @@ async function staffAccessToken(): Promise<string | null> {
 }
 
 // POSTs to one of the backend's Edge Functions as the signed-in staff member.
-async function callFunction(name: "certificate-file" | "admin-decrypt", body: unknown): Promise<Response | UnlockFailure> {
+async function callFunction(name: "certificate-file" | "admin-decrypt" | "business-document", body: unknown): Promise<Response | UnlockFailure> {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!base || !apikey) return failureFor(500, "Supabase env vars are not set.");
@@ -143,8 +143,21 @@ export function parseCertificateDetails(text: string): CertificateDetails | null
   };
 }
 
+// The AAD that binds a business's owner_name_enc to its owner and business (business-backend.md §9.2).
+export function businessOwnerNameAad(ownerAccountId: string, businessId: string): string {
+  return `account:${ownerAccountId.toLowerCase()}:business:${businessId.toLowerCase()}:owner_name`;
+}
+
 export async function openCertificateFile(certificateId: string, reason: string): Promise<UnlockedFile | UnlockFailure> {
-  const res = await callFunction("certificate-file", { certificate_id: certificateId, reason: reason.trim() });
+  return readFile(await callFunction("certificate-file", { certificate_id: certificateId, reason: reason.trim() }));
+}
+
+// One business document through business-document, which logs open_business_document before answering.
+export async function openBusinessDocument(documentId: string, reason: string): Promise<UnlockedFile | UnlockFailure> {
+  return readFile(await callFunction("business-document", { document_id: documentId, reason: reason.trim() }));
+}
+
+async function readFile(res: Response | UnlockFailure): Promise<UnlockedFile | UnlockFailure> {
   if (!(res instanceof Response)) return res;
 
   try {
@@ -155,6 +168,6 @@ export async function openCertificateFile(certificateId: string, reason: string)
       contentType: res.headers.get("Content-Type") ?? "application/octet-stream",
     };
   } catch (error) {
-    return failureFor(502, error instanceof Error ? error.message : "certificate-file request failed.");
+    return failureFor(502, error instanceof Error ? error.message : "File request failed.");
   }
 }
