@@ -1,11 +1,12 @@
 "use client";
 
-import { AlarmClock, BadgeCheck, CirclePause, Clock, FileDiff, FilePen, RotateCcw, type LucideIcon } from "lucide-react";
+import { AlarmClock, Clock, FileDiff, FilePen, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { ReviewPane } from "@/components/business-verification/review-pane";
 import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
+import { Button } from "@/components/ui/button";
 import { FetchingOverlay } from "@/components/shared/fetching-overlay";
 import { Pagination } from "@/components/shared/pagination";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
@@ -33,25 +34,22 @@ import { cn } from "@/lib/utils";
 const text = copy.businessReview;
 const COLUMN_COUNT = 6;
 
-type Tile = { key: keyof ReviewCounts; filter: ReviewStatusFilter; icon: LucideIcon; tone: string };
+type Tile = { key: Exclude<keyof ReviewCounts, "overdue" | "verified" | "suspended">; filter: ReviewStatusFilter; icon: LucideIcon };
 
-// Each count is a button that filters the queue; tones match the status badges.
+// Only the review work; verified and suspended live in Business Directory. Each count filters the queue.
 const TILES: Tile[] = [
-  { key: "underReview", filter: "under_review", icon: Clock, tone: "border-waiting/30 bg-waiting-soft/70 text-waiting-fg" },
-  { key: "overdue", filter: "under_review", icon: AlarmClock, tone: "border-rejected/30 bg-rejected-soft/70 text-rejected-fg" },
-  { key: "changeRequests", filter: "change_requests", icon: FileDiff, tone: "border-sky-300/60 bg-sky-50 text-sky-800 dark:border-sky-700/50 dark:bg-sky-950/40 dark:text-sky-300" },
-  { key: "changesNeeded", filter: "changes_needed", icon: FilePen, tone: "border-orange-300/60 bg-orange-50 text-orange-800 dark:border-orange-700/50 dark:bg-orange-950/40 dark:text-orange-300" },
-  { key: "verified", filter: "verified", icon: BadgeCheck, tone: "border-approved/30 bg-approved-soft/70 text-approved-fg" },
-  { key: "suspended", filter: "suspended", icon: CirclePause, tone: "border-purple-300/60 bg-purple-50 text-purple-800 dark:border-purple-700/50 dark:bg-purple-950/40 dark:text-purple-300" },
+  { key: "underReview", filter: "under_review", icon: Clock },
+  { key: "changeRequests", filter: "change_requests", icon: FileDiff },
+  { key: "changesNeeded", filter: "changes_needed", icon: FilePen },
 ];
 
 function DocSummary({ docs }: { docs: ReviewQueueItem["documents"] }) {
   const s = text.docSummary;
   if (docs.pending + docs.accepted + docs.rejected === 0) return <span className="text-xs text-muted-foreground">{s.none}</span>;
   return (
-    <span className="flex flex-wrap gap-1.5 text-xs">
-      {docs.pending ? <span className="text-waiting-fg">{s.pending.replace("{n}", String(docs.pending))}</span> : null}
-      {docs.accepted ? <span className="text-approved-fg">{s.accepted.replace("{n}", String(docs.accepted))}</span> : null}
+    <span className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+      {docs.pending ? <span className="font-medium text-foreground">{s.pending.replace("{n}", String(docs.pending))}</span> : null}
+      {docs.accepted ? <span>{s.accepted.replace("{n}", String(docs.accepted))}</span> : null}
       {docs.rejected ? <span className="text-rejected-fg">{s.rejected.replace("{n}", String(docs.rejected))}</span> : null}
     </span>
   );
@@ -59,11 +57,22 @@ function DocSummary({ docs }: { docs: ReviewQueueItem["documents"] }) {
 
 const ANY_STATE = "__any";
 
+// Category, state and licence are rarely needed, so they stay behind a button unless one is in use.
 function QueueFilters({ query, onChange }: { query: ReviewQueueQuery; onChange: (next: Partial<ReviewQueueQuery>) => void }) {
   const f = text.filters;
+  const inUse = query.categoryId !== "all" || query.licence !== "all" || Boolean(query.state);
+  const [open, setOpen] = useState(inUse);
   const options = useBusinessFilterOptions();
   const categories = [{ value: "all", label: f.allCategories }, ...(options.data?.categories ?? []).map((c) => ({ value: c.id, label: c.name }))];
   const states = [{ value: ANY_STATE, label: f.anyState }, ...(options.data?.states ?? []).map((s) => ({ value: s, label: s }))];
+  if (!open && !inUse) {
+    return (
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <SlidersHorizontal className="size-4" aria-hidden="true" />
+        {f.more}
+      </Button>
+    );
+  }
   return (
     <>
       <FilterSelect
@@ -117,26 +126,35 @@ export function ReviewQueue({ initialQuery, from = null }: { initialQuery: Revie
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {TILES.map(({ key, filter, icon: Icon, tone }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => apply({ status: filter })}
-            aria-pressed={query.status === filter && key !== "overdue"}
-            className={cn(
-              "flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-shadow hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              tone,
-              query.status === filter && key !== "overdue" && "ring-2 ring-current/30",
-            )}
-          >
-            <span className="flex items-center gap-1.5 text-xs font-medium">
-              <Icon className="size-3.5" aria-hidden="true" />
-              {text.counts[key]}
-            </span>
-            <span className="font-heading text-2xl font-semibold tabular-nums">{queue.data ? queue.data.counts[key] : "–"}</span>
-          </button>
-        ))}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {TILES.map(({ key, filter, icon: Icon }) => {
+          const active = query.status === filter;
+          const overdue = key === "underReview" ? (queue.data?.counts.overdue ?? 0) : 0;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => apply({ status: filter })}
+              aria-pressed={active}
+              className={cn(
+                "flex flex-col items-start gap-1 rounded-xl border bg-card p-3 text-left transition-shadow hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                active && "ring-2 ring-foreground/20",
+              )}
+            >
+              <span className="flex w-full items-start justify-between gap-2 text-sm text-muted-foreground">
+                {text.counts[key]}
+                <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              </span>
+              <span className="font-heading text-2xl font-semibold tabular-nums">{queue.data ? queue.data.counts[key] : "–"}</span>
+              {overdue > 0 ? (
+                <span className="flex items-center gap-1 text-[11px] font-medium leading-none text-rejected-fg">
+                  <AlarmClock className="size-3" aria-hidden="true" />
+                  {text.counts.overdueHint.replace("{n}", String(overdue))}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
 
       <ListToolbar
@@ -218,24 +236,22 @@ export function ReviewQueue({ initialQuery, from = null }: { initialQuery: Revie
                         <TableCell>
                           <span className="flex min-w-0 items-center gap-2.5">
                             <BusinessLogo url={item.logoUrl} name={item.name} className="size-8" />
-                            <span className="flex min-w-0 flex-col gap-1">
-                              <span className="truncate font-medium">{item.name || copy.dashboard.noData}</span>
-                              {item.resubmitted || item.hasChangeRequest ? (
-                                <span className="flex flex-wrap gap-1">
-                                  {item.resubmitted ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-waiting/30 bg-waiting-soft px-1.5 py-0.5 text-[11px] font-medium text-waiting-fg">
-                                      <RotateCcw className="size-3" aria-hidden="true" />
-                                      {text.badges.resubmitted}
-                                    </span>
-                                  ) : null}
-                                  {item.hasChangeRequest ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-sky-300/60 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:border-sky-700/50 dark:bg-sky-950/40 dark:text-sky-300">
-                                      <FileDiff className="size-3" aria-hidden="true" />
-                                      {text.badges.changeRequest}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              ) : null}
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span className="truncate font-medium">{item.name || copy.dashboard.noData}</span>
+                                {item.resubmitted ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                    <RotateCcw className="size-3" aria-hidden="true" />
+                                    {text.badges.resubmitted}
+                                  </span>
+                                ) : null}
+                                {item.hasChangeRequest ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                    <FileDiff className="size-3" aria-hidden="true" />
+                                    {text.badges.changeRequest}
+                                  </span>
+                                ) : null}
+                              </span>
                             </span>
                           </span>
                         </TableCell>

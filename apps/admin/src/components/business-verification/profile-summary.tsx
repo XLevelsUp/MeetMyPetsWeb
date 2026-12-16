@@ -39,7 +39,7 @@ export function ProfileSummary({ businessId }: { businessId: string }) {
   return (
     <Card>
       <CardHeader>
-        <SectionTitle icon={Store} tone="offer">
+        <SectionTitle icon={Store}>
           {text.title}
         </SectionTitle>
       </CardHeader>

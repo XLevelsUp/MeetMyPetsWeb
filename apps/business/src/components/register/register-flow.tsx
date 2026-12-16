@@ -258,7 +258,7 @@ function Flow() {
   const [touched, setTouched] = useState<string[]>([]);
   const touch = useCallback((name: string) => setTouched((prev) => (prev.includes(name) ? prev : [...prev, name])), []);
 
-  const allErrors: Errors = stage === "optional" ? validateOptional(o) : onAccount ? validateStart(f) : validateStep(step, f, files);
+  const allErrors: Errors = stage === "optional" ? validateOptional(o) : onAccount ? validateStart(f) : validateStep(step, f);
   const errors: Errors = showErrors ? allErrors : Object.fromEntries(Object.entries(allErrors).filter(([k]) => stage === "form" && touched.includes(k)));
   const formContext = { touch, isOk: (name: string) => !(name in allErrors) };
 
@@ -299,7 +299,7 @@ function Flow() {
   }
 
   async function next() {
-    if (Object.keys(validateStep(step, f, files)).length > 0) {
+    if (Object.keys(validateStep(step, f)).length > 0) {
       setShowErrors(true);
       focusFirstError();
       return;
@@ -331,7 +331,7 @@ function Flow() {
       return;
     }
     for (const s of STEP_IDS) {
-      if (Object.keys(validateStep(s, f, files)).length > 0) {
+      if (Object.keys(validateStep(s, f)).length > 0) {
         if (s !== step) setStep(s);
         setShowErrors(true);
         focusFirstError();

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, Clock, ExternalLink, FileText, History, MapPin, ShieldCheck, Store, Tag, UserRound } from "lucide-react";
+import { ArrowLeft, Clock, ExternalLink, FileText, History, MapPin, ShieldCheck, Store, Tag, UserRound } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
@@ -96,10 +96,9 @@ export function BusinessDetail({ id }: { id: string }) {
   }
 
   const b = business.data;
-  // Review data (closed businesses have none); it adds the legal name, required documents and decision history.
+  // Review data (closed businesses have none); it adds the legal name, documents and decision history.
   const review = reviewQuery.data ?? null;
   const reviewable = !b.closed && REVIEWABLE.has(b.status ?? "");
-  const missing = review && b.status !== "draft" ? review.requiredDocuments.filter((type) => !review.documents.some((d) => d.type === type && d.status !== "rejected")) : [];
   const pageUrl = b.slug ? `${text.pageBase}/${b.slug}` : null;
   const primary = safeColour(b.primaryColor);
   const secondary = safeColour(b.secondaryColor) ?? primary;
@@ -166,13 +165,6 @@ export function BusinessDetail({ id }: { id: string }) {
         </div>
       </Card>
 
-      {missing.length > 0 ? (
-        <div className="flex items-center gap-2 rounded-lg border border-rejected/30 bg-rejected-soft/60 px-4 py-3 text-sm text-rejected-fg">
-          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-          {t.missingDocs.replace("{list}", missing.map((type) => t.documentTypes[type] ?? humanize(type)).join(", "))}
-        </div>
-      ) : null}
-
       {b.statusReason && (b.status === "changes_needed" || b.status === "suspended" || b.closed) ? (
         <Card className="border-waiting/40 bg-waiting-soft/40">
           <CardContent className="pt-6">
@@ -183,7 +175,7 @@ export function BusinessDetail({ id }: { id: string }) {
 
       <Card>
         <CardHeader>
-          <SectionTitle icon={Store} brand={primary}>{t.overview}</SectionTitle>
+          <SectionTitle icon={Store}>{t.overview}</SectionTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -213,7 +205,7 @@ export function BusinessDetail({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <SectionTitle icon={MapPin} tone="contact">{t.contact}</SectionTitle>
+            <SectionTitle icon={MapPin}>{t.contact}</SectionTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -234,7 +226,7 @@ export function BusinessDetail({ id }: { id: string }) {
 
         <Card>
           <CardHeader>
-            <SectionTitle icon={Clock} tone="hours">{t.hours}</SectionTitle>
+            <SectionTitle icon={Clock}>{t.hours}</SectionTitle>
           </CardHeader>
           <CardContent>
             {b.hours.length === 0 ? (
@@ -263,7 +255,7 @@ export function BusinessDetail({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <SectionTitle icon={Tag} tone="offer">
+            <SectionTitle icon={Tag}>
               {t.offer}
             </SectionTitle>
           </CardHeader>
@@ -318,7 +310,7 @@ export function BusinessDetail({ id }: { id: string }) {
 
         <Card>
           <CardHeader>
-            <SectionTitle icon={FileText} tone="documents">
+            <SectionTitle icon={FileText}>
               {t.documents} ({b.documents.length})
             </SectionTitle>
           </CardHeader>
@@ -350,7 +342,7 @@ export function BusinessDetail({ id }: { id: string }) {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
-          <SectionTitle icon={History} tone="history">{t.history}</SectionTitle>
+          <SectionTitle icon={History}>{t.history}</SectionTitle>
           <Button variant="ghost" size="sm" render={<Link href={`/audit?targetId=${b.id}`} />}>
             {t.viewHistory}
           </Button>

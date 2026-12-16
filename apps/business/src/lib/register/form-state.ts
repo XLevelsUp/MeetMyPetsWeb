@@ -233,7 +233,7 @@ export type StepId = 1 | 2 | 3 | 4 | 5 | 6;
 export const STEP_IDS: StepId[] = [1, 2, 3, 4, 5, 6];
 
 // One step's checks: field path -> how to fix it (guidelines §11: explain, never blame).
-export function validateStep(step: StepId, f: FormOne, files: FormFiles): Errors {
+export function validateStep(step: StepId, f: FormOne): Errors {
   const e: Errors = {};
 
   if (step === 1) {
@@ -302,9 +302,6 @@ export function validateStep(step: StepId, f: FormOne, files: FormFiles): Errors
 
   if (step === 6) {
     if (!f.noGst && !GST_RE.test(f.gstNumber.trim().toUpperCase())) e.gstNumber = "Enter a valid 15-character GST number, or tick I don't have GST.";
-    if (hasShop(f) && !files.storefrontPhoto) e.storefrontPhoto = "Add a photo of your shop front.";
-    if (f.noGst && !files.idProof) e.idProof = "Add a PAN card or ID proof.";
-    if (licencesNeeded(f).length > 0 && !files.licence) e.licence = "Add your licence or registration document.";
   }
 
   return e;

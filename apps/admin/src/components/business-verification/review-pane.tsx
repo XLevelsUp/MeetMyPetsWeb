@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BadgeCheck, CheckCircle2, ClipboardList, Clock, ExternalLink, FileText, History, Lock, ShieldCheck, UserRound, XCircle } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, ClipboardList, Clock, ExternalLink, FileText, History, Lock, MinusCircle, ShieldCheck, UserRound, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -91,7 +91,7 @@ export function OwnerName({ business }: { business: BusinessReview }) {
       <span className="flex flex-col gap-0.5">
         <span className="font-medium">{unlock.data.ownerName ?? text.ownerNameMissing}</span>
         {unlock.data.requestedOwnerName ? (
-          <span className="text-xs font-medium text-sky-700 dark:text-sky-300">{copy.businessReview.change.requestedName.replace("{name}", unlock.data.requestedOwnerName)}</span>
+          <span className="text-xs text-muted-foreground">{copy.businessReview.change.requestedName.replace("{name}", unlock.data.requestedOwnerName)}</span>
         ) : null}
       </span>
     );
@@ -154,13 +154,13 @@ function DocumentRow({ doc, canReview, inChangeRequest }: { doc: ReviewDocument;
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium">
-          <FileText className="size-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+          <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           {label}
           <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", DOC_TONES[doc.status] ?? "border-border bg-muted")}>
             {docStatuses[doc.status] ?? humanize(doc.status)}
           </span>
           {inChangeRequest ? (
-            <span className="rounded-full border border-sky-300/60 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 dark:border-sky-700/50 dark:bg-sky-950/40 dark:text-sky-300">
+            <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
               {copy.businessReview.change.withRequest}
             </span>
           ) : null}
@@ -210,11 +210,10 @@ function Decisions({ business }: { business: BusinessReview }) {
   const decide = useDecideBusiness(business.id);
   const [action, setAction] = useState<ReviewDecision | null>(null);
 
-  const required = business.requiredDocuments;
-  const accepted = (type: string) => business.documents.some((d) => d.type === type && d.status === "accepted");
+  // Documents are optional since 2026-12-16 (backend set_status doesn't check them); only uploaded ones must be looked at first.
   const requestDocs = business.changeRequest?.documentIds ?? [];
   const unresolved = business.documents.some((d) => d.status === "pending" && !requestDocs.includes(d.id));
-  const canVerify = required.every(accepted) && !unresolved;
+  const canVerify = !unresolved;
   // Rejected documents' reasons become the starting text when asking for changes.
   const rejectedReasons = business.documents
     .filter((d) => d.status === "rejected" && d.rejectionReason)
@@ -253,7 +252,7 @@ function Decisions({ business }: { business: BusinessReview }) {
   return (
     <Card className="border-primary/20">
       <CardHeader>
-        <SectionTitle icon={ShieldCheck} tone="decision">
+        <SectionTitle icon={ShieldCheck}>
           {text.decision}
         </SectionTitle>
       </CardHeader>
@@ -347,7 +346,7 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <SectionTitle icon={UserRound} tone="owner">
+              <SectionTitle icon={UserRound}>
                 {text.owner}
               </SectionTitle>
             </CardHeader>
@@ -392,7 +391,7 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
           {b.changeRequest ? <ChangeRequestCard request={b.changeRequest} documents={b.documents} /> : null}
           <Card>
             <CardHeader>
-              <SectionTitle icon={ClipboardList} tone="required">
+              <SectionTitle icon={ClipboardList}>
                 {text.required}
               </SectionTitle>
             </CardHeader>
@@ -409,13 +408,15 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
                         key={type}
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-                          state === "missing" ? DOC_TONES.rejected : (DOC_TONES[state] ?? ""),
+                          state === "missing" ? "border-border bg-muted text-muted-foreground" : (DOC_TONES[state] ?? ""),
                         )}
                       >
                         {state === "accepted" ? (
                           <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                        ) : state === "missing" || state === "rejected" ? (
+                        ) : state === "rejected" ? (
                           <XCircle className="size-3.5" aria-hidden="true" />
+                        ) : state === "missing" ? (
+                          <MinusCircle className="size-3.5" aria-hidden="true" />
                         ) : (
                           <Clock className="size-3.5" aria-hidden="true" />
                         )}
@@ -432,7 +433,7 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
 
           <Card>
             <CardHeader>
-              <SectionTitle icon={FileText} tone="documents">
+              <SectionTitle icon={FileText}>
                 {text.documents} ({b.documents.length})
               </SectionTitle>
             </CardHeader>
@@ -451,7 +452,7 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4">
-              <SectionTitle icon={History} tone="history">
+              <SectionTitle icon={History}>
                 {text.history}
               </SectionTitle>
               <Button variant="ghost" size="sm" render={<Link href={`/audit?targetId=${b.id}`} />}>
