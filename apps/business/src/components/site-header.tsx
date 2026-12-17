@@ -15,7 +15,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/80">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-        <Link href="/" aria-label="Spots home" className="rounded-sm">
+        <Link href="/" aria-label="PetSpots home" className="rounded-sm">
           <Logo />
         </Link>
 

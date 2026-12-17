@@ -271,6 +271,11 @@ write their own audit rows — see schema-notes → Team messages.
   suspension (same `set_status` RPC as Verification), a link into the review
   queue, owner account link, locked legal owner name, missing-documents
   warning and `review_log` history, all reused from the Verification pane.
+- ✅ **Not finished registrations** — built 2026-12-17. PetSpots saves a draft
+  as soon as the account step is done (email, phone, encrypted owner name), so
+  `/businesses?status=draft` lists who started, how to reach them and the step
+  they stopped at. Until the owner picks an address the draft has a
+  placeholder slug (`draft-` + 12 hex), hidden by `publicSlug()`.
 - ✅ **Business Verification** — built 2026-12-15. `/business-verifications`:
   counts (waiting, waiting 3+ days, changes needed, verified, suspended), queue
   oldest-first by `submitted_at`, review pane with required documents (backend

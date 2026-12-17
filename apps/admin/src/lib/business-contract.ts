@@ -14,6 +14,11 @@ export type BusinessStatusFilter = (typeof BUSINESS_STATUS_FILTERS)[number];
 export const BUSINESS_SORTS = ["created_at", "business_name", "city"] as const;
 export type BusinessSort = (typeof BUSINESS_SORTS)[number];
 
+// PetSpots saves a draft before the owner picks an address; that placeholder ("draft-" + 12 hex) is never a real page.
+export function publicSlug(slug: string | null): string | null {
+  return slug && /^draft-[0-9a-f]{12}$/.test(slug) ? null : slug;
+}
+
 const ownerSchema = z.object({
   id: z.string(),
   displayName: z.string().nullable(),
@@ -35,6 +40,8 @@ export const businessSummarySchema = z.object({
   phone: z.string().nullable(),
   owner: ownerSchema.nullable(),
   createdAt: z.string().nullable(),
+  // The registration step the owner still has to do (1-5); only meaningful for a draft.
+  onboardingStep: z.number().nullable(),
 });
 export type BusinessSummary = z.infer<typeof businessSummarySchema>;
 
@@ -47,6 +54,7 @@ export const businessCountsSchema = z.object({
   underReview: z.number().int(),
   changesNeeded: z.number().int(),
   suspended: z.number().int(),
+  draft: z.number().int(),
 });
 export type BusinessCounts = z.infer<typeof businessCountsSchema>;
 
@@ -89,7 +97,6 @@ export const businessDetailSchema = businessSummarySchema.extend({
   primaryColor: z.string().nullable(),
   secondaryColor: z.string().nullable(),
   establishedYear: z.number().nullable(),
-  onboardingStep: z.number().nullable(),
   updatedAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   hours: z.array(hoursSchema),

@@ -1,11 +1,11 @@
 // Every user-facing string of Spots, in one place. Voice: a capable business tool — clear, specific, calm.
 
 export const site = {
-  name: "Spots",
+  name: "PetSpots",
   family: "by MeetMyPets",
   url: "https://spots.meetmypets.app",
   description:
-    "Spots is the MeetMyPets business platform for vets, groomers, trainers, boarders and pet stores. Register your business, get verified, and reach pet owners in the MeetMyPets app.",
+    "PetSpots is the MeetMyPets business platform for vets, groomers, trainers, boarders and pet stores. Register your business, get verified, and reach pet owners in the MeetMyPets app.",
   privacyUrl: "https://meetmypets.app/privacy",
   termsUrl: "https://meetmypets.app/terms",
   appUrl: "https://meetmypets.app",
@@ -46,7 +46,7 @@ export const copy = {
   },
   audience: {
     title: "Built for pet professionals",
-    lead: "If your work is caring for pets or serving their owners, Spots is for you.",
+    lead: "If your work is caring for pets or serving their owners, PetSpots is for you.",
     items: [
       "Veterinary clinics",
       "Grooming",
@@ -126,7 +126,7 @@ export const copy = {
     lead: "Your website goes live as soon as you register.",
   },
   footer: {
-    rights: "© {year} MeetMyPets. Spots is part of MeetMyPets.",
+    rights: "© {year} MeetMyPets. PetSpots is part of MeetMyPets.",
     privacy: "Privacy",
     terms: "Terms",
     app: "MeetMyPets app",

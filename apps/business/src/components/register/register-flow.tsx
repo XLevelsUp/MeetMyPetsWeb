@@ -20,7 +20,7 @@ import { Button, ButtonLink } from "@/components/ui";
 import { site } from "@/config/business";
 import { onSignedIn, PREVIEW_KEY, SAVING_CONNECTED, signedInEmail } from "@/lib/register/connection";
 import { withoutUndefined } from "@/lib/register/load-public";
-import { loadMyDraft, saveAccountPhone, SaveError, saveOptional, saveStep, stepForMissing, submitBusiness, type Uploaded } from "@/lib/register/save";
+import { loadMyDraft, saveAccountPhone, SaveError, saveOptional, saveOwner, saveStep, startDraft, stepForMissing, submitBusiness, type Uploaded } from "@/lib/register/save";
 import {
   emptyFiles,
   emptyFormOne,
@@ -88,6 +88,10 @@ function cheerFor(step: StepId, slug: string): string | null {
     6: "Last step! Then your website goes live."
   };
   return lines[step] ?? null;
+}
+
+function welcomeBack(reason: string | null): string {
+  return reason ? `Welcome back. Our team asked for a change: ${reason}` : "Welcome back! We picked up where you left off.";
 }
 
 type Stage = "form" | "optional" | "done";
@@ -238,7 +242,7 @@ function Flow() {
         setF((prev) => ({ ...prev, ...withoutUndefined(draft.f), businessEmail: email, emailVerified: true }));
         setStep(draft.step);
         if (draft.f.ownerName && draft.f.phone) setOnAccount(false);
-        setCheer(draft.reason ? `Welcome back. Our team asked for a change: ${draft.reason}` : "Welcome back! We picked up where you left off.");
+        setCheer(welcomeBack(draft.reason));
       } catch {
         // No saved draft could be read; the owner simply starts a new one.
       }
@@ -279,16 +283,40 @@ function Flow() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Leaving step 1: the account is ready; the business steps continue where the owner left off.
-  function finishAccount() {
+  // Leaving step 1: the draft is saved straight away, and the business steps continue where the owner left off.
+  async function finishAccount() {
     if (Object.keys(validateStart(f)).length > 0) {
       setShowErrors(true);
       focusFirstError();
       return;
     }
-    // Best effort: the business keeps its own phone, so a failure here doesn't stop the owner.
-    if (SAVING_CONNECTED) void saveAccountPhone(f.phone).catch(() => undefined);
-    goTo(step, cheerFor(step, f.slug));
+    let to: StepId = f.businessId ? step : 1;
+    let message = cheerFor(to, f.slug);
+    if (SAVING_CONNECTED) {
+      // Best effort throughout: if the draft can't be saved this early, the next step creates it as usual.
+      void saveAccountPhone(f.phone).catch(() => undefined);
+      setSaving(true);
+      try {
+        let businessId = f.businessId;
+        if (!businessId) {
+          const draft = await startDraft(f);
+          businessId = draft.f.businessId ?? null;
+          uploaded.current = { logo: null, cover: null };
+          // The name and phone just typed win over the saved ones.
+          setF((prev) => ({ ...prev, ...withoutUndefined(draft.f), ownerName: prev.ownerName, phone: prev.phone }));
+          if (draft.resumed) {
+            to = draft.step;
+            message = welcomeBack(draft.reason);
+          }
+        }
+        if (businessId) await saveOwner(businessId, f);
+      } catch (e) {
+        console.warn("Early draft not saved:", e);
+      } finally {
+        setSaving(false);
+      }
+    }
+    goTo(to, message);
   }
 
   function failed(e: unknown) {
@@ -609,7 +637,7 @@ function Flow() {
           </ButtonLink>
         )}
         {view < LAST_STEP ? (
-          <Button type="button" onClick={() => (onAccount ? finishAccount() : void next())} disabled={saving || (onAccount && !startDone)}>
+          <Button type="button" onClick={() => void (onAccount ? finishAccount() : next())} disabled={saving || (onAccount && !startDone)}>
             {saving ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
             {saving ? "Saving…" : `Next: ${STEPS[onAccount ? step : view + 1].title}`}
             <ArrowRight className="size-5" aria-hidden="true" />

@@ -165,17 +165,39 @@ export function mediaUrl(path: string | null): string | null {
   return path ? storage().from("business-media").getPublicUrl(path).data.publicUrl : null;
 }
 
-// Step 1 creates the draft (owner, address, name); later steps update it.
-async function createDraft(f: FormOne): Promise<{ id: string; slug: string }> {
+// A draft saved before the business has a name gets a placeholder address; it's never shown and the owner picks the real one next.
+const TEMP_SLUG_RE = /^draft-[0-9a-f]{12}$/;
+const temporarySlug = () => `draft-${crypto.randomUUID().slice(-12)}`;
+
+// Creates the draft (owner and address, plus the name when there is one); later steps update it.
+async function createDraft(f: FormOne, slug = f.slug): Promise<{ id: string; slug: string }> {
   const { data: accountId } = await run(biz().rpc("_my_account_id"));
   const { data } = await run(
     biz()
       .from("businesses")
-      .insert({ owner_account_id: accountId, slug: f.slug, business_name: f.businessName.trim(), business_model: f.businessModel || null, onboarding_step: 1 })
+      .insert({ owner_account_id: accountId, slug, business_name: text(f.businessName), business_model: f.businessModel || null, onboarding_step: 1 })
       .select("id, slug")
       .single(),
   );
   return data as { id: string; slug: string };
+}
+
+export type SavedDraft = { f: Partial<FormOne>; step: StepId; reason: string | null };
+
+// After the account step: continues the owner's unfinished business, or saves a new draft so our team can see who started.
+export async function startDraft(f: FormOne): Promise<SavedDraft & { resumed: boolean }> {
+  const mine = await loadMyDraft();
+  if (mine) return { ...mine, resumed: true };
+  const created = await createDraft(f, temporarySlug());
+  return { f: { businessId: created.id }, step: 1, reason: null, resumed: false };
+}
+
+// The owner's contact details on the draft. Each part is saved on its own: one refused part doesn't lose the other.
+export async function saveOwner(businessId: string, f: FormOne): Promise<void> {
+  await Promise.allSettled([
+    run(biz().from("businesses").update({ primary_phone: phone(f.phone), email: f.businessEmail.trim().toLowerCase() }).eq("id", businessId)),
+    saveVerification(businessId, f, false),
+  ]);
 }
 
 export type Uploaded = { logo: File | null; cover: File | null };
@@ -402,7 +424,7 @@ export async function saveOptional(f: FormOne, o: Optional, files: FormFiles): P
 type BusinessRow = Record<string, unknown> & { id: string; slug: string; onboarding_step: number | null };
 
 // Signed in again: the latest unfinished business (draft or changes needed), turned back into form answers.
-export async function loadMyDraft(): Promise<{ f: Partial<FormOne>; step: StepId; reason: string | null } | null> {
+export async function loadMyDraft(): Promise<SavedDraft | null> {
   const L = await lookups();
   const { data: accountId } = await run(biz().rpc("_my_account_id"));
   const { data } = await run(
@@ -479,10 +501,12 @@ export function rowToForm(b: Record<string, unknown>, c: Children, L: Lookups): 
   const services = [...c.services]
     .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
     .map((s) => ({ name: str(s.name), note: str(s.short_description), priceType: str(s.price_type) as FormOne["services"][number]["priceType"], price: str(s.price) }));
+  const slug = str(b.slug);
+  const placeholder = TEMP_SLUG_RE.test(slug);
   return {
     businessId: str(b.id),
-    slug: str(b.slug),
-    slugEdited: true,
+    slug: placeholder ? "" : slug,
+    slugEdited: !placeholder,
     businessModel: str(b.business_model) as FormOne["businessModel"],
     businessName: str(b.business_name),
     description: str(b.description),
