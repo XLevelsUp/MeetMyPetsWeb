@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 
 import { OwnerName, ReviewHistory } from "@/components/business-verification/review-pane";
-import { hoursByDay, humanize, price, safeLink } from "@/components/businesses/business-format";
+import { hoursByDay, humanize, price, safeLink, stoppedAt } from "@/components/businesses/business-format";
 import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
 import { SectionTitle } from "@/components/businesses/section-title";
@@ -195,7 +195,7 @@ export function BusinessDetail({ id }: { id: string }) {
             />
             <Field label={t.fields.joined} value={formatDate(b.createdAt)} />
             <Field label={t.fields.updated} value={b.updatedAt ? formatDate(b.updatedAt) : null} />
-            {b.status === "draft" ? <Field label={t.fields.step} value={b.onboardingStep ? String(b.onboardingStep) : null} /> : null}
+            {b.status === "draft" ? <Field label={t.fields.step} value={stoppedAt(b.onboardingStep)} /> : null}
             {b.closedAt ? <Field label={t.fields.closed} value={formatDate(b.closedAt)} /> : null}
           </dl>
           {b.description ? <p className="text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{b.description}</p> : null}

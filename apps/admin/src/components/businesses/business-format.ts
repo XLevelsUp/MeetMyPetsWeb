@@ -7,6 +7,12 @@ export function humanize(value: string | null): string | null {
   return value ? value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : null;
 }
 
+// Where an unfinished registration stopped; the database counts to 5, which covers the last two steps.
+export function stoppedAt(step: number | null): string {
+  const steps = copy.businesses.steps;
+  return steps[Math.min(Math.max(step ?? 1, 1), steps.length) - 1];
+}
+
 // Owner-typed links: only http(s) may become a clickable href, so a javascript: or data: value stays plain text.
 export function safeLink(value: string | null): string | null {
   if (!value) return null;

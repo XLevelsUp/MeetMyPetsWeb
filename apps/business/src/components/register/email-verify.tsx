@@ -137,10 +137,15 @@ export function EmailVerify({
     setProblem(null);
   }
 
-  const shownProblem = problem ?? error;
+  // The form's "verify your email" reminder waits until the check is over; the check's own messages always show.
+  const shownProblem = problem ?? (busy ? null : error);
 
   return (
-    <div className="flex flex-col gap-3" onBlur={form ? () => form.touch("businessEmail") : undefined}>
+    <div
+      className="flex flex-col gap-3"
+      // Only leaving the whole email block counts as done; moving from the box to its own Verify button doesn't.
+      onBlur={form ? (event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) form.touch("businessEmail"); } : undefined}
+    >
       <label htmlFor="business-email" className="text-[15px] font-semibold text-ink">
         Business email
         <RequiredMark />

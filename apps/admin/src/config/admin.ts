@@ -472,8 +472,15 @@ export const copy = {
       underReview: "Under review",
       changesNeeded: "Changes needed",
       suspended: "Suspended",
+      draft: "Not finished",
     },
+    // PetSpots registration steps after the account step, by the database's onboarding_step (1-5).
+    steps: ["Your business", "Your brand", "What you offer", "Location", "Opening hours or documents"],
     columns: {
+      email: "Email",
+      phone: "Phone",
+      stoppedAt: "Stopped at",
+      started: "Started",
       business: "Business",
       owner: "Owner",
       category: "Category",
