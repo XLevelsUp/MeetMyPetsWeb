@@ -663,7 +663,7 @@ function TrustLabel({ verified }: { verified: boolean }) {
 function Unavailable() {
   return (
     <main id="main" className="flex min-h-svh flex-col items-center justify-center gap-6 px-4 py-10 text-center">
-      <Link href="/" aria-label="Spots home" className="rounded-sm">
+      <Link href="/" aria-label="PetSpots home" className="rounded-sm">
         <Logo />
       </Link>
       <div className="flex max-w-md flex-col gap-2">
@@ -671,7 +671,7 @@ function Unavailable() {
         <p className="text-[15px] text-ink-muted">Check the address, or the business may have closed its page.</p>
       </div>
       <ButtonLink href="/" variant="secondary">
-        Go to Spots
+        Go to PetSpots
       </ButtonLink>
     </main>
   );

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, type MouseEvent } from "react";
 
 import { BusinessFilters } from "@/components/businesses/business-filters";
+import { stoppedAt } from "@/components/businesses/business-format";
 import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
 import { ExportCsvButton } from "@/components/shared/export-csv-button";
@@ -39,6 +40,8 @@ const INTERACTIVE = "a,button,input,select,textarea,[role='menu'],[role='dialog'
 
 // Business, Owner, Category, City, Status, Joined, View.
 const COLUMN_COUNT = 7;
+// Not finished: Email, Phone, Business, Stopped at, Started, View.
+const DRAFT_COLUMN_COUNT = 6;
 
 const text = copy.businesses;
 const statusLabels = text.statusOptions as Record<string, string>;
@@ -57,6 +60,7 @@ const CSV_COLUMNS: readonly CsvColumn<BusinessSummary>[] = [
   { header: "Owner email", value: (b) => b.owner?.email ?? "" },
   { header: "Owner account ID", value: (b) => b.owner?.id ?? "" },
   { header: "Joined", value: (b) => b.createdAt },
+  { header: "Stopped at", value: (b) => (b.status === "draft" ? stoppedAt(b.onboardingStep) : "") },
 ];
 
 const QUICK: { key: BusinessStatusFilter; icon?: typeof Clock; tone: "neutral" | "approved" | "waiting" | "rejected" | "paused" | "tempBan" | "muted" }[] = [
@@ -76,7 +80,54 @@ const TILES: { key: keyof BusinessCounts; filter: BusinessStatusFilter; icon: Lu
   { key: "underReview", filter: "under_review", icon: Clock, tone: "border-waiting/30 bg-waiting-soft/70 text-waiting-fg" },
   { key: "changesNeeded", filter: "changes_needed", icon: FilePen, tone: "border-orange-300/60 bg-orange-50 text-orange-800 dark:border-orange-700/50 dark:bg-orange-950/40 dark:text-orange-300" },
   { key: "suspended", filter: "suspended", icon: CirclePause, tone: "border-purple-300/60 bg-purple-50 text-purple-800 dark:border-purple-700/50 dark:bg-purple-950/40 dark:text-purple-300" },
+  { key: "draft", filter: "draft", icon: CircleDashed, tone: "border-border bg-muted/40 text-muted-foreground" },
 ];
+
+function ViewLink({ business }: { business: BusinessSummary }) {
+  return (
+    <Link
+      href={`/businesses/${business.id}`}
+      aria-label={text.view.aria.replace("{name}", business.name || business.email || text.view.unnamed)}
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      {text.view.label}
+      <ChevronRight className="size-4" aria-hidden="true" />
+    </Link>
+  );
+}
+
+// People who started registering and stopped: how to reach them first, then where they stopped.
+function UnfinishedCells({ business }: { business: BusinessSummary }) {
+  const email = business.email ?? business.owner?.email ?? null;
+  return (
+    <>
+      <TableCell>
+        {email ? (
+          <a href={`mailto:${email}`} className="break-all underline-offset-4 hover:underline">
+            {email}
+          </a>
+        ) : (
+          copy.dashboard.noData
+        )}
+      </TableCell>
+      <TableCell className="whitespace-nowrap">
+        {business.phone ? (
+          <a href={`tel:${business.phone}`} className="tabular-nums underline-offset-4 hover:underline">
+            {business.phone}
+          </a>
+        ) : (
+          copy.dashboard.noData
+        )}
+      </TableCell>
+      <TableCell className={business.name ? "font-medium" : "text-muted-foreground"}>{business.name || copy.dashboard.noData}</TableCell>
+      <TableCell className="text-muted-foreground">{stoppedAt(business.onboardingStep)}</TableCell>
+      <TableCell className="text-muted-foreground">{formatDate(business.createdAt)}</TableCell>
+      <TableCell className="text-right">
+        <ViewLink business={business} />
+      </TableCell>
+    </>
+  );
+}
 
 export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuery }) {
   const router = useRouter();
@@ -102,12 +153,15 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
     query.categoryId !== DEFAULT_BUSINESSES_QUERY.categoryId ||
     Boolean(query.q || query.state || query.joinedFrom || query.joinedTo);
 
+  const unfinished = query.status === "draft";
+  const columnCount = unfinished ? DRAFT_COLUMN_COUNT : COLUMN_COUNT;
+
   const clearFilters = () =>
     setQuery((prev) => ({ ...DEFAULT_BUSINESSES_QUERY, pageSize: prev.pageSize, sort: prev.sort, dir: prev.dir }));
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {TILES.map(({ key, filter, icon: Icon, tone }) => (
           <button
             key={key}
@@ -171,12 +225,24 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
               <Table stackOnMobile className="min-w-[60rem]">
                 <TableHeader>
                   <TableRow>
+                    {unfinished ? (
+                      <>
+                        <TableHead>{text.columns.email}</TableHead>
+                        <TableHead>{text.columns.phone}</TableHead>
+                      </>
+                    ) : null}
                     <SortableHead column="business_name" label={text.columns.business} activeColumn={query.sort} direction={query.dir} onSort={sortBy} />
-                    <TableHead>{text.columns.owner}</TableHead>
-                    <TableHead>{text.columns.category}</TableHead>
-                    <SortableHead column="city" label={text.columns.city} activeColumn={query.sort} direction={query.dir} onSort={sortBy} />
-                    <TableHead className="w-36 min-w-[8.5rem]">{text.columns.status}</TableHead>
-                    <SortableHead column="created_at" label={text.columns.joined} activeColumn={query.sort} direction={query.dir} defaultDirection="desc" onSort={sortBy} />
+                    {unfinished ? (
+                      <TableHead>{text.columns.stoppedAt}</TableHead>
+                    ) : (
+                      <>
+                        <TableHead>{text.columns.owner}</TableHead>
+                        <TableHead>{text.columns.category}</TableHead>
+                        <SortableHead column="city" label={text.columns.city} activeColumn={query.sort} direction={query.dir} onSort={sortBy} />
+                        <TableHead className="w-36 min-w-[8.5rem]">{text.columns.status}</TableHead>
+                      </>
+                    )}
+                    <SortableHead column="created_at" label={unfinished ? text.columns.started : text.columns.joined} activeColumn={query.sort} direction={query.dir} defaultDirection="desc" onSort={sortBy} />
                     <TableHead className="w-0 text-right">
                       <span className="sr-only">{text.columns.actions}</span>
                     </TableHead>
@@ -186,7 +252,7 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
                   {businesses.isPending ? (
                     Array.from({ length: 8 }).map((_, index) => (
                       <TableRow key={index}>
-                        {Array.from({ length: COLUMN_COUNT }).map((__, cell) => (
+                        {Array.from({ length: columnCount }).map((__, cell) => (
                           <TableCell key={cell}>
                             <Skeleton className="h-5 w-full" />
                           </TableCell>
@@ -195,7 +261,7 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
                     ))
                   ) : businesses.data.items.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={COLUMN_COUNT} className="py-10 text-center">
+                      <TableCell colSpan={columnCount} className="py-10 text-center">
                         {hasFilters ? (
                           <div className="flex flex-col items-center gap-2">
                             <p className="text-muted-foreground">{text.emptyFiltered}</p>
@@ -211,48 +277,47 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
                   ) : (
                     businesses.data.items.map((business) => (
                       <TableRow key={business.id} onClick={(event) => open(event, business.id)} className="cursor-pointer">
-                        <TableCell>
-                          <div className="flex min-w-0 items-center gap-3">
-                            <BusinessLogo url={business.logoUrl} name={business.name} />
-                            <div className="flex min-w-0 flex-col">
-                              <Link href={`/businesses/${business.id}`} className="truncate font-medium underline-offset-4 hover:underline">
-                                {business.name || copy.dashboard.noData}
-                              </Link>
-                              {business.slug ? <span className="truncate text-xs text-muted-foreground">/{business.slug}</span> : null}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {business.owner ? (
-                            <>
-                              <Link href={`/users/${business.owner.id}`} className="block text-foreground underline-offset-4 hover:underline">
-                                {business.owner.displayName || business.owner.email || text.noOwner}
-                              </Link>
-                              {business.owner.displayName && business.owner.email ? <span className="block text-xs">{business.owner.email}</span> : null}
-                            </>
-                          ) : (
-                            text.noOwner
-                          )}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{business.category || copy.dashboard.noData}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          <span className="block">{business.city || copy.dashboard.noData}</span>
-                          {business.state ? <span className="block text-xs">{business.state}</span> : null}
-                        </TableCell>
-                        <TableCell className="w-36 min-w-[8.5rem]">
-                          <BusinessStatusBadge status={business.status} closed={business.closed} />
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{formatDate(business.createdAt)}</TableCell>
-                        <TableCell className="text-right">
-                          <Link
-                            href={`/businesses/${business.id}`}
-                            aria-label={text.view.aria.replace("{name}", business.name || text.view.unnamed)}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                          >
-                            {text.view.label}
-                            <ChevronRight className="size-4" aria-hidden="true" />
-                          </Link>
-                        </TableCell>
+                        {unfinished ? (
+                          <UnfinishedCells business={business} />
+                        ) : (
+                          <>
+                            <TableCell>
+                              <div className="flex min-w-0 items-center gap-3">
+                                <BusinessLogo url={business.logoUrl} name={business.name} />
+                                <div className="flex min-w-0 flex-col">
+                                  <Link href={`/businesses/${business.id}`} className="truncate font-medium underline-offset-4 hover:underline">
+                                    {business.name || copy.dashboard.noData}
+                                  </Link>
+                                  {business.slug ? <span className="truncate text-xs text-muted-foreground">/{business.slug}</span> : null}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {business.owner ? (
+                                <>
+                                  <Link href={`/users/${business.owner.id}`} className="block text-foreground underline-offset-4 hover:underline">
+                                    {business.owner.displayName || business.owner.email || text.noOwner}
+                                  </Link>
+                                  {business.owner.displayName && business.owner.email ? <span className="block text-xs">{business.owner.email}</span> : null}
+                                </>
+                              ) : (
+                                text.noOwner
+                              )}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">{business.category || copy.dashboard.noData}</TableCell>
+                            <TableCell className="text-muted-foreground">
+                              <span className="block">{business.city || copy.dashboard.noData}</span>
+                              {business.state ? <span className="block text-xs">{business.state}</span> : null}
+                            </TableCell>
+                            <TableCell className="w-36 min-w-[8.5rem]">
+                              <BusinessStatusBadge status={business.status} closed={business.closed} />
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">{formatDate(business.createdAt)}</TableCell>
+                            <TableCell className="text-right">
+                              <ViewLink business={business} />
+                            </TableCell>
+                          </>
+                        )}
                       </TableRow>
                     ))
                   )}

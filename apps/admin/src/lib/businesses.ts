@@ -8,6 +8,7 @@ import type {
   BusinessFilterOptions,
   BusinessSummary,
 } from "@/lib/business-contract";
+import { publicSlug } from "@/lib/business-contract";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/reference";
 
@@ -104,7 +105,7 @@ function toSummary(b: Row, categories: Map<string, string>, ownerMap: Map<string
   return {
     id: String(b.id),
     name: str(b.business_name),
-    slug: str(b.slug),
+    slug: publicSlug(str(b.slug)),
     logoUrl: mediaUrl(b.logo_path),
     category: categories.get(String(b.primary_category_id)) ?? null,
     city: str(b.city),
@@ -115,6 +116,7 @@ function toSummary(b: Row, categories: Map<string, string>, ownerMap: Map<string
     phone: str(b.primary_phone),
     owner: ownerId ? (ownerMap.get(ownerId) ?? { id: ownerId, displayName: null, email: null }) : null,
     createdAt: str(b.created_at),
+    onboardingStep: num(b.onboarding_step),
   };
 }
 
@@ -178,14 +180,15 @@ async function countOpen(status?: string): Promise<number> {
 export async function getBusinessCounts(): Promise<BusinessResult<BusinessCounts>> {
   if (!isSupabaseConfigured()) return UNCONFIGURED;
   try {
-    const [total, verified, underReview, changesNeeded, suspended] = await Promise.all([
+    const [total, verified, underReview, changesNeeded, suspended, draft] = await Promise.all([
       countOpen(),
       countOpen("verified"),
       countOpen("under_review"),
       countOpen("changes_needed"),
       countOpen("suspended"),
+      countOpen("draft"),
     ]);
-    return { ok: true, data: { total, verified, underReview, changesNeeded, suspended } };
+    return { ok: true, data: { total, verified, underReview, changesNeeded, suspended, draft } };
   } catch (error) {
     return failure(error);
   }
@@ -261,7 +264,6 @@ export async function getBusinessDetail(id: string): Promise<BusinessResult<Busi
         primaryColor: str(b.brand_primary_color),
         secondaryColor: str(b.brand_secondary_color),
         establishedYear: num(b.established_year),
-        onboardingStep: num(b.onboarding_step),
         updatedAt: str(b.updated_at),
         closedAt: str(b.deleted_at),
         hours: hours

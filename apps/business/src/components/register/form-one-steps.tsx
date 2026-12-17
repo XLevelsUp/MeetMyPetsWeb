@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleCheck, LocateFixed, MapPin, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CircleCheck, Link2, LocateFixed, MapPin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { BrandColours } from "@/components/register/colour-picker";
@@ -37,6 +38,14 @@ import {
   SERVICE_SUGGESTIONS,
   SLUG_MAX,
 } from "@/lib/register/options";
+import { searchAddress, type AddressMatch } from "@/lib/register/address-search";
+import { coordsFromText, inIndia, isGoogleMapsLink, isShortMapLink, type LatLng } from "@/lib/register/map-link";
+
+// Leaflet needs the browser, so the map loads only there; a plain box holds its space meanwhile.
+const LocationMap = dynamic(() => import("@/components/register/location-map"), {
+  ssr: false,
+  loading: () => <div className="h-72 w-full rounded-control border bg-surface-subtle md:h-80" />,
+});
 
 export type StepProps = {
   f: FormOne;
@@ -462,12 +471,162 @@ export function StepOffer({ f, set, errors }: StepProps) {
   );
 }
 
+// Typed latitude/longitude, for links that can't be read; checked for range, India and a swapped pair.
+function CoordinateBoxes({ latitude, longitude, onApply }: { latitude: number | null; longitude: number | null; onApply: (lat: number, lng: number) => void }) {
+  const [lat, setLat] = useState(latitude === null ? "" : String(latitude));
+  const [lng, setLng] = useState(longitude === null ? "" : String(longitude));
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function apply() {
+    const a = Number(lat.trim());
+    const b = Number(lng.trim());
+    if (!lat.trim() || !lng.trim() || !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) {
+      setProblem("Enter both numbers, like 11.0070845 and 76.9456446.");
+      return;
+    }
+    if (!inIndia({ lat: a, lng: b })) {
+      setProblem(inIndia({ lat: b, lng: a }) ? "These look swapped: latitude is the smaller number (about 8 to 37 in India)." : "That spot is outside India. Check the numbers.");
+      return;
+    }
+    setProblem(null);
+    onApply(Number(a.toFixed(6)), Number(b.toFixed(6)));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <form
+        className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          apply();
+        }}
+      >
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+          Latitude
+          <TextInput inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="11.0070845" />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+          Longitude
+          <TextInput inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="76.9456446" />
+        </label>
+        <button
+          type="submit"
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-control border bg-surface px-4 text-[15px] font-semibold text-ink hover:bg-surface-subtle"
+        >
+          <MapPin className="size-5" aria-hidden="true" />
+          Set pin
+        </button>
+      </form>
+      {problem ? <p role="status" className="text-sm text-ink-muted">{problem}</p> : null}
+    </div>
+  );
+}
+
 // Step 4 — where the business is.
 export function StepLocation({ f, set, errors }: StepProps) {
   const online = isOnlineOnly(f);
 
   const [locating, setLocating] = useState(false);
   const [locateProblem, setLocateProblem] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [matches, setMatches] = useState<AddressMatch[]>([]);
+  const [searchProblem, setSearchProblem] = useState<string | null>(null);
+  // An empty search box searches the address typed above, so the owner doesn't type it twice.
+  const typedAddress = [f.addressLine1, f.area, f.city, f.pinCode].map((s) => s.trim()).filter(Boolean).join(", ");
+
+  async function runSearch() {
+    const q = (query.trim() || typedAddress).trim();
+    if (searching) return;
+    if (q.length < 3) {
+      setSearchProblem("Type at least 3 letters of the address, like the area and city.");
+      return;
+    }
+    setSearching(true);
+    setSearchProblem(null);
+    setMatches([]);
+    try {
+      const found = await searchAddress(q);
+      setMatches(found);
+      if (found.length === 0) setSearchProblem("We couldn't find that address. Try the area and city, or tap the map to place the pin.");
+    } catch {
+      setSearchProblem("Search isn't working right now. Tap the map to place the pin instead.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const [link, setLink] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkProblem, setLinkProblem] = useState<string | null>(null);
+
+  // Every way of placing the pin goes through here, so an old error from another way never lingers.
+  function placePin(patch: Partial<FormOne>) {
+    set(patch);
+    setLocateProblem(null);
+    setSearchProblem(null);
+    setLinkProblem(null);
+    setMatches([]);
+  }
+
+  // A Google Maps link (or "lat, lng") gives the exact point; short share links are opened by our server.
+  async function applyPastedLink() {
+    const text = link.trim();
+    if (!text || linkBusy) return;
+    setLinkProblem(null);
+    let point = coordsFromText(text);
+    if (!point && isShortMapLink(text)) {
+      setLinkBusy(true);
+      let status = 0;
+      try {
+        const res = await fetch("/api/map-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: text }) });
+        status = res.status;
+        point = res.ok ? ((await res.json()) as LatLng) : null;
+      } catch {
+        point = null;
+      } finally {
+        setLinkBusy(false);
+      }
+      if (!point) {
+        // 422: the link holds no point; 404: Google doesn't know the link; anything else: it couldn't be opened.
+        setLinkProblem(
+          status === 422
+            ? "This link doesn't include the exact spot. In Google Maps, press and hold on the shop to drop a pin, then share that pin."
+            : status === 404
+              ? "This link doesn't open. Copy it again from Google Maps (Share → Copy link)."
+              : "We couldn't open that link right now. Check your internet and try again, or tap the map to place the pin.",
+        );
+        return;
+      }
+    }
+    if (!point) {
+      // A Google link with only a place ID (e.g. from Google Search results) has no location to read.
+      setLinkProblem(
+        isGoogleMapsLink(text)
+          ? "This link has no location in it. Open the shop in the Google Maps app, press and hold on the shop to drop a pin, then Share → Copy link."
+          : "Paste a link from Google Maps (Share → Copy link).",
+      );
+      return;
+    }
+    if (!inIndia(point)) {
+      setLinkProblem("That spot is outside India. Check the link.");
+      return;
+    }
+    placePin({ latitude: point.lat, longitude: point.lng });
+    setLink("");
+  }
+
+  // Picking a result places the pin and fills only the address fields still empty, never overwriting what was typed.
+  function choose(m: AddressMatch) {
+    placePin({
+      latitude: m.lat,
+      longitude: m.lng,
+      ...(f.area.trim() ? {} : m.area ? { area: m.area } : {}),
+      ...(f.city.trim() ? {} : m.city ? { city: m.city } : {}),
+      ...(f.state ? {} : m.state ? { state: m.state } : {}),
+      ...(f.pinCode.trim() ? {} : m.pinCode ? { pinCode: m.pinCode } : {}),
+    });
+  }
 
   function useMyLocation() {
     if (!("geolocation" in navigator)) {
@@ -478,11 +637,15 @@ export function StepLocation({ f, set, errors }: StepProps) {
     setLocateProblem(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        set({ latitude: Number(pos.coords.latitude.toFixed(6)), longitude: Number(pos.coords.longitude.toFixed(6)) });
+        placePin({ latitude: Number(pos.coords.latitude.toFixed(6)), longitude: Number(pos.coords.longitude.toFixed(6)) });
         setLocating(false);
       },
-      () => {
-        setLocateProblem("We couldn't get your location. Allow location access for this site and try again.");
+      (err) => {
+        setLocateProblem(
+          err.code === err.PERMISSION_DENIED
+            ? "Location access is blocked for this site. Allow it in your browser settings, or search the address instead."
+            : "We couldn't get your location. Try again, or search the address instead.",
+        );
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 15000 },
@@ -549,11 +712,94 @@ export function StepLocation({ f, set, errors }: StepProps) {
             </div>
 
             {!online ? (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-3">
                 <p className="text-[15px] font-semibold text-ink">
                   Location on the map
                   <RequiredMark />
                 </p>
+                <form
+                  className="flex flex-col gap-2 sm:flex-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    runSearch();
+                  }}
+                >
+                  <label htmlFor="address-search" className="sr-only">
+                    Search the address
+                  </label>
+                  <TextInput
+                    id="address-search"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={typedAddress || "Shop name, street, area or PIN code"}
+                    className="flex-1"
+                  />
+                  <button
+                    type="submit"
+                    disabled={searching}
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-control border bg-surface px-4 text-[15px] font-semibold text-ink hover:bg-surface-subtle disabled:opacity-60"
+                  >
+                    <Search className="size-5" aria-hidden="true" />
+                    {searching ? "Searching…" : "Search"}
+                  </button>
+                </form>
+                {matches.length > 0 ? (
+                  <ul className="flex flex-col divide-y rounded-control border bg-surface" aria-label="Matching addresses">
+                    {matches.map((m) => (
+                      <li key={m.id}>
+                        <button
+                          type="button"
+                          onClick={() => choose(m)}
+                          className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-[15px] text-ink hover:bg-surface-subtle"
+                        >
+                          <MapPin className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                          {m.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {searchProblem ? <p role="status" className="text-sm text-ink-muted">{searchProblem}</p> : null}
+                <form
+                  className="flex flex-col gap-2 sm:flex-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    applyPastedLink();
+                  }}
+                >
+                  <label htmlFor="map-link" className="sr-only">
+                    Paste a Google Maps link
+                  </label>
+                  <TextInput
+                    id="map-link"
+                    inputMode="url"
+                    value={link}
+                    onChange={(e) => setLink(e.target.value)}
+                    placeholder="Or paste a Google Maps link"
+                    className="flex-1"
+                  />
+                  <button
+                    type="submit"
+                    disabled={linkBusy || !link.trim()}
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-control border bg-surface px-4 text-[15px] font-semibold text-ink hover:bg-surface-subtle disabled:opacity-60"
+                  >
+                    <Link2 className="size-5" aria-hidden="true" />
+                    {linkBusy ? "Reading…" : "Use link"}
+                  </button>
+                </form>
+                {linkProblem ? <p role="status" className="text-sm text-ink-muted">{linkProblem}</p> : null}
+                <LocationMap
+                  point={f.latitude !== null && f.longitude !== null ? { lat: f.latitude, lng: f.longitude } : null}
+                  onPick={(p) => placePin({ latitude: Number(p.lat.toFixed(6)), longitude: Number(p.lng.toFixed(6)) })}
+                />
+                {/* Remounts whenever the pin moves, so the boxes always show where the pin is. */}
+                <CoordinateBoxes
+                  key={`${f.latitude ?? ""},${f.longitude ?? ""}`}
+                  latitude={f.latitude}
+                  longitude={f.longitude}
+                  onApply={(lat, lng) => placePin({ latitude: lat, longitude: lng })}
+                />
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
@@ -562,7 +808,7 @@ export function StepLocation({ f, set, errors }: StepProps) {
                     className="inline-flex h-12 items-center gap-2 rounded-control border bg-surface px-4 text-[15px] font-semibold text-ink hover:bg-surface-subtle disabled:opacity-60"
                   >
                     <LocateFixed className="size-5" aria-hidden="true" />
-                    {locating ? "Finding your location…" : f.latitude !== null ? "Update location" : "Use my current location"}
+                    {locating ? "Finding your location…" : "Use my current location"}
                   </button>
                   {f.latitude !== null && f.longitude !== null ? (
                     <span className="inline-flex items-center gap-1.5 text-sm text-success">

@@ -35,7 +35,8 @@ export function StepAccount({ f, set, errors }: { f: FormOne; set: (patch: Parti
           email={f.businessEmail}
           displayName={f.displayName.trim() || f.ownerName.trim().split(/\s+/)[0] || ""}
           verified={f.emailVerified}
-          onEmailChange={(businessEmail) => set({ businessEmail, emailVerified: false })}
+          // Another email is another account, so it must not keep writing to the first account's draft.
+          onEmailChange={(businessEmail) => set({ businessEmail, emailVerified: false, businessId: null, logoPath: null, coverPath: null })}
           onVerified={() => set({ emailVerified: true })}
           error={errors.businessEmail}
         />

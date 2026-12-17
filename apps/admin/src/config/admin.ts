@@ -261,12 +261,12 @@ export const copy = {
       },
       countHints: {
         total: "Registered, not closed",
-        verified: "Live on Spots",
+        verified: "Live on PetSpots",
         underReview: "{n} waiting 3+ days",
         underReviewNone: "None overdue",
         changeRequests: "Owners asking to edit",
         changesNeeded: "Waiting for the owner",
-        suspended: "Hidden from Spots",
+        suspended: "Hidden from PetSpots",
       },
       attention: { title: "Needs attention", description: "Waiting longest for a review.", empty: "Nothing is waiting. 🎉", viewAll: "Open queue" },
       funnel: {
@@ -454,7 +454,7 @@ export const copy = {
     title: "Business Directory",
     // Where each business's public page lives: {pageBase}/{slug}.
     pageBase: "https://spots.meetmypets.app",
-    subtitle: "Every business registered on Spots, with its status and details.",
+    subtitle: "Every business registered on PetSpots, with its status and details.",
     searchPlaceholder: "Search business name, website address, city, email, or paste an ID…",
     statusOptions: {
       all: "All",
@@ -472,8 +472,15 @@ export const copy = {
       underReview: "Under review",
       changesNeeded: "Changes needed",
       suspended: "Suspended",
+      draft: "Not finished",
     },
+    // PetSpots registration steps after the account step, by the database's onboarding_step (1-5).
+    steps: ["Your business", "Your brand", "What you offer", "Location", "Opening hours or documents"],
     columns: {
+      email: "Email",
+      phone: "Phone",
+      stoppedAt: "Stopped at",
+      started: "Started",
       business: "Business",
       owner: "Owner",
       category: "Category",

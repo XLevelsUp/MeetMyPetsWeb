@@ -41,10 +41,17 @@ export async function checkEmail(email: string, turnstileToken: string): Promise
     const body = (await res.json().catch(() => ({}))) as { status?: string; error?: string; retry_after?: number };
     if (res.ok && (body.status === "new" || body.status === "existing")) return { status: body.status };
     if (res.status === 400) return { status: "invalid" };
-    if (res.status === 403) return { status: "captcha" };
+    // Only a 403 that names the captcha is a robot-check failure; any other refusal is logged and shown as a plain error.
+    if (res.status === 403 && /captcha|turnstile/i.test(body.error ?? "")) {
+      console.error(`[business-email-check] HTTP 403 ${body.error}`);
+      return { status: "captcha" };
+    }
     if (res.status === 429) return { status: "rate_limited", retryAfter: Math.max(1, Number(body.retry_after) || 60) };
+    // Kept in the console (no email in it) so a "went wrong on our side" can be traced to the backend's answer.
+    console.error(`[business-email-check] HTTP ${res.status}${body.error ? ` ${body.error}` : ""}`);
     return { status: "error" };
-  } catch {
+  } catch (error) {
+    console.error("[business-email-check] request failed:", error instanceof Error ? error.message : error);
     return { status: "error" };
   }
 }
