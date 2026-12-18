@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
-import { ButtonLink } from "@/components/ui";
 import { copy } from "@/config/business";
 
 const sections = [
@@ -10,13 +9,13 @@ const sections = [
   { href: "#faq", label: copy.nav.faq },
 ] as const;
 
-// Sticky top bar with the one action; the in-page links join from 1024px, where there is room.
+// Sticky blue bar that runs into the blue hero; the in-page links join from 1024px, where there is room.
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/80">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
+    <header className="sticky top-0 z-40 bg-petspots text-white [&_:focus-visible]:outline-white">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 md:px-8">
         <Link href="/" aria-label="PetSpots home" className="rounded-sm">
-          <Logo />
+          <Logo onBlue />
         </Link>
 
         <nav aria-label="Page sections" className="hidden items-center gap-1 lg:flex">
@@ -24,16 +23,19 @@ export function SiteHeader() {
             <a
               key={s.href}
               href={s.href}
-              className="rounded-sm px-3 py-2 text-[15px] font-semibold text-ink-muted transition-colors hover:text-ink"
+              className="rounded-sm px-3 py-2.5 text-[15px] font-semibold text-white underline-offset-8 hover:underline"
             >
               {s.label}
             </a>
           ))}
         </nav>
 
-        <ButtonLink href="/register" className="h-11 px-4">
+        <Link
+          href="/register"
+          className="inline-flex h-11 shrink-0 items-center rounded-control bg-white px-4 text-[15px] font-semibold text-[#2a3bc4] transition-colors hover:bg-[#e8ebff]"
+        >
           {copy.nav.register}
-        </ButtonLink>
+        </Link>
       </div>
     </header>
   );

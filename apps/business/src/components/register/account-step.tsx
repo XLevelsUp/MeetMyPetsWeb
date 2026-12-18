@@ -6,15 +6,19 @@ import { EmailVerify } from "@/components/register/email-verify";
 import { Field, TextInput } from "@/components/register/fields";
 import { GoogleButton } from "@/components/register/google-button";
 import type { Errors, FormOne } from "@/lib/register/form-state";
+import { LIMITS } from "@/lib/register/options";
 
 // Step 1: sign in on the left (Google first, or a verified email), the owner's details on the right; fits one screen.
 export function StepAccount({ f, set, errors }: { f: FormOne; set: (patch: Partial<FormOne>) => void; errors: Errors }) {
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-      <section className="flex flex-col gap-4 rounded-card border bg-surface p-5">
-        <h3 className="font-heading text-lg font-semibold text-ink">1. Verify your email</h3>
+      <section className="field-theme flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
+        <h3 className="flex items-center gap-2.5 font-heading text-lg font-semibold text-ink md:text-xl">
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-base text-[#0d1233]">1</span>
+          Verify your email
+        </h3>
         {f.emailVerified ? (
-          <p role="status" className="flex items-center gap-2 rounded-control border border-success/40 bg-success/10 px-4 py-3 text-[15px] text-ink">
+          <p role="status" className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 px-4 py-3 text-[15px] text-ink">
             <BadgeCheck className="size-5 shrink-0 text-success" aria-hidden="true" />
             <span className="min-w-0 break-all">
               Verified: <span className="font-semibold">{f.businessEmail}</span>
@@ -42,14 +46,18 @@ export function StepAccount({ f, set, errors }: { f: FormOne; set: (patch: Parti
         />
       </section>
 
-      <section className="flex flex-col gap-4 rounded-card border bg-surface p-5">
-        <h3 className="font-heading text-lg font-semibold text-ink">2. About you</h3>
+      <section className="field-theme flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
+        <h3 className="flex items-center gap-2.5 font-heading text-lg font-semibold text-ink md:text-xl">
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-base text-[#0d1233]">2</span>
+          About you
+        </h3>
         <Field label="Owner's full name" required name="ownerName" error={errors.ownerName}>
           {({ id, describedBy, invalid }) => (
             <TextInput
               id={id}
               autoComplete="name"
               placeholder="e.g. Asha Rao"
+              maxLength={LIMITS.nameMax}
               value={f.ownerName}
               onChange={(e) =>
                 set(f.displayNameEdited ? { ownerName: e.target.value } : { ownerName: e.target.value, displayName: e.target.value.trim().split(/\s+/)[0] ?? "" })
@@ -85,6 +93,7 @@ export function StepAccount({ f, set, errors }: { f: FormOne; set: (patch: Parti
                 inputMode="tel"
                 autoComplete="tel"
                 placeholder="+91 98765 43210"
+                maxLength={16}
                 value={f.phone}
                 onChange={(e) => set({ phone: e.target.value })}
                 aria-describedby={describedBy}

@@ -1,5 +1,5 @@
 import { decryptText, documentAad, encryptFile, encryptText, fromBase64, importKey, ownerNameAad } from "@/lib/cipher";
-import { hasShop, isOnlineOnly, isVet, licencesNeeded, offersServices, sellsProducts, type FormFiles, type FormOne, type Optional, type StepId } from "@/lib/register/form-state";
+import { hasShop, isOnlineOnly, isVet, licencesNeeded, offersServices, phoneDigits, sellsProducts, type FormFiles, type FormOne, type Optional, type StepId } from "@/lib/register/form-state";
 import { site } from "@/config/business";
 import { browserClient } from "@/lib/supabase/browser";
 
@@ -109,11 +109,10 @@ export function forgetSession() {
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const text = (v: string) => (v.trim() === "" ? null : v.trim());
 
-// "+91 98765 43210" / "9876543210" → "+919876543210".
+// "+91 98765 43210" / "098765 43210" / "9876543210" → "+919876543210".
 function phone(v: string): string | null {
-  const d = v.replace(/\D/g, "");
-  if (!d) return null;
-  return d.length === 10 ? `+91${d}` : `+${d}`;
+  const d = phoneDigits(v);
+  return d ? `+91${d}` : null;
 }
 
 // Our form has 6 steps; the database counts to 5, so step 6 is kept as 5 (resume checks the hours instead).

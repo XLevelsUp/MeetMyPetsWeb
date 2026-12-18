@@ -271,6 +271,10 @@ write their own audit rows — see schema-notes → Team messages.
   suspension (same `set_status` RPC as Verification), a link into the review
   queue, owner account link, locked legal owner name, missing-documents
   warning and `review_log` history, all reused from the Verification pane.
+- ✅ **PetSpots VIP places** — built 2026-12-17. Public
+  `/api/public/business-count` returns `{ claimed, cap }` (submitted, not closed
+  businesses; drafts never count) for the "first 1,000 businesses get VIP
+  access" line. PetSpots reads it server-side via `BUSINESS_COUNT_ENDPOINT`.
 - ✅ **PetSpots per environment** — built 2026-12-18. "Open page" and the CSV
   "Page" column use `NEXT_PUBLIC_PETSPOTS_URL` (Staging: stg-spots, Production:
   spots); unset hides the link so Staging never opens live pages. PetSpots
