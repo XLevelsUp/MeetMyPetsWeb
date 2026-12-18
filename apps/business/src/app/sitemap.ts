@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 
-import { site } from "@/config/business";
+import { listed, site } from "@/config/business";
 import { verifiedBusinessesForSitemap } from "@/lib/public-directory";
 
 // Built per request so a newly verified business shows up without a redeploy.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
+  if (!listed) return [];
   const businesses = await verifiedBusinessesForSitemap();
 
   return [
