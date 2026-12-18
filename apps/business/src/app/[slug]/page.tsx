@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { BusinessSite } from "@/components/business-site";
-import { site } from "@/config/business";
+import { listed, site } from "@/config/business";
 import { businessSummary, isVerified, publicBusiness } from "@/lib/public-directory";
 
 // Title and description come from the database on the server, so search engines and link previews see the business, not "Business".
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
     description: description || undefined,
     alternates: { canonical: url },
     // Only staff-verified businesses go into search; others stay reachable by link but unlisted.
-    robots: isVerified(b) ? { index: true, follow: true } : { index: false, follow: false },
+    robots: isVerified(b) && listed ? { index: true, follow: true } : { index: false, follow: false },
     openGraph: { type: "website", url, title, description: description || undefined, siteName: site.name },
   };
 }

@@ -1,9 +1,15 @@
 // Every user-facing string of Spots, in one place. Voice: a capable business tool — clear, specific, calm.
 
+const LIVE_URL = "https://spots.meetmypets.app";
+// This site's own address, set per environment so Staging shows and links to itself.
+const ownUrl = (process.env.NEXT_PUBLIC_SITE_URL || LIVE_URL).replace(/\/+$/, "");
+// Only the live site asks search engines to list it; Staging and local copies stay out of search.
+export const listed = ownUrl === LIVE_URL;
+
 export const site = {
   name: "PetSpots",
   family: "by MeetMyPets",
-  url: "https://spots.meetmypets.app",
+  url: ownUrl,
   description:
     "PetSpots is the MeetMyPets business platform for vets, groomers, trainers, boarders and pet stores. Register your business, get verified, and reach pet owners in the MeetMyPets app.",
   privacyUrl: "https://meetmypets.app/privacy",
