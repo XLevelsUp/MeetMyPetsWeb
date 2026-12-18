@@ -62,6 +62,27 @@ export async function fetchVipCount(): Promise<PublicStatsResult<VipCountPayload
   }
 }
 
+const BUSINESS_VIP_CAP = 1_000;
+
+// Places taken in the PetSpots "first 1,000 businesses" offer: submitted businesses only, so an unfinished draft never uses one up.
+export async function fetchBusinessVipCount(): Promise<PublicStatsResult<VipCountPayload>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." };
+  }
+  try {
+    const { count, error } = await createAdminClient()
+      .schema("business")
+      .from("businesses")
+      .select("id", { count: "exact", head: true })
+      .is("deleted_at", null)
+      .neq("status", "draft");
+    if (error) throw new Error(`business.businesses: ${error.message}`);
+    return { ok: true, data: { claimed: count ?? 0, cap: BUSINESS_VIP_CAP } };
+  } catch (error) {
+    return { ok: false, reason: "query_failed", message: error instanceof Error ? error.message : "Unknown query failure." };
+  }
+}
+
 // One side of the showcased match: what the leaderboard already shows publicly, and nothing more (no id, owner or score).
 export type PublicMatchPet = { name: string; species: string | null; photoUrl: string | null };
 

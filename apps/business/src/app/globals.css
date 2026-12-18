@@ -15,6 +15,10 @@
 
   /* Fixed Spots blue for the logo: business pages re-colour --primary, never the Spots mark. */
   --color-petspots: #4056f4;
+  /* Second landing colour beside the blue (warm yellow); dark navy text on it reads at 11:1, so it never carries white text. */
+  --color-zest: #edc558;
+  --color-zest-soft: #f4d98a;
+  --color-zest-deep: #d9ab2c;
   --color-petspots-text: var(--petspots-text);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
@@ -50,6 +54,13 @@
   /* Section heading 24px @375 -> 32px @1280+. */
   --text-section: clamp(1.5rem, 1.29rem + 0.9vw, 2rem);
   --text-section--line-height: 1.2;
+  /* Landing page only: the headline 40px @375 -> 68px @1280+, its section titles 32px -> 56px. */
+  --text-landing: clamp(2.5rem, 1.78rem + 3.1vw, 4.25rem);
+  --text-landing--line-height: 1.02;
+  --text-landing--letter-spacing: -0.03em;
+  --text-display: clamp(2rem, 1.38rem + 2.65vw, 3.5rem);
+  --text-display--line-height: 1.06;
+  --text-display--letter-spacing: -0.02em;
 }
 
 :root {
@@ -171,4 +182,198 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }
+}
+
+/* Landing: photos sit in spots, never boxes. */
+.spot-frame { border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%; }
+.spot-frame-1 { border-radius: 44% 56% 46% 54% / 56% 45% 55% 44%; }
+.spot-frame-2 { border-radius: 52% 48% 60% 40% / 44% 52% 48% 56%; }
+.spot-frame-3 { border-radius: 47% 53% 42% 58% / 54% 60% 40% 46%; }
+
+/* Landing: the little pet shops in the trades street. */
+.awning {
+  background: repeating-linear-gradient(90deg, var(--c) 0 12.5%, #fff 12.5% 25%);
+  box-shadow: inset 0 -3px 0 rgb(13 18 51 / 0.12);
+}
+.awning::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 0.75rem;
+  background:
+    radial-gradient(25% 100% at 25% 0, var(--c) 96%, transparent 100%),
+    radial-gradient(25% 100% at 75% 0, #fff 96%, transparent 100%);
+  background-size: 25% 100%;
+  filter: drop-shadow(0 2px 0 rgb(13 18 51 / 0.12));
+}
+.counter {
+  background: repeating-linear-gradient(90deg, #fff 0 1.1rem, #e3e7f4 1.1rem 1.25rem);
+  box-shadow: 0 18px 30px -18px rgb(10 16 60 / 0.55);
+}
+
+.marker {
+  background: linear-gradient(transparent 10%, var(--color-zest) 10% 94%, transparent 94%) no-repeat 0 0 / 100% 100%;
+}
+
+/* Registration steps 2 to 7: fields in the landing page's style. Plain boxes and boxes with a prefix look alike; errors keep their red edge. */
+.field-theme :is(input, select, textarea).rounded-control,
+.field-theme div.rounded-control.border:has(> input) {
+  border: 2px solid transparent;
+  border-radius: 1rem;
+  background-color: color-mix(in srgb, var(--selected) 60%, var(--surface));
+  transition: border-color 200ms, background-color 200ms, box-shadow 200ms;
+}
+.field-theme :is(input, select).rounded-control {
+  min-height: 3rem;
+}
+.field-theme :is(input, select, textarea).rounded-control:hover,
+.field-theme div.rounded-control.border:has(> input):hover {
+  border-color: color-mix(in srgb, var(--color-petspots) 30%, transparent);
+}
+.field-theme :is(input, select, textarea).rounded-control:focus,
+.field-theme div.rounded-control.border:has(> input):focus-within {
+  border-color: var(--color-petspots);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-petspots) 15%, transparent);
+}
+.field-theme :is(input, select, textarea).rounded-control[aria-invalid="true"],
+.field-theme div.rounded-control.border.border-error:has(> input) {
+  border-color: var(--error);
+}
+.field-theme div.rounded-control.border:has(> input) > span {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--color-petspots) 18%, transparent);
+}
+.field-theme :is(button, a).rounded-control.border {
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--color-petspots) 28%, transparent);
+  color: var(--primary-text);
+}
+.field-theme :is(button, a).rounded-control.border:hover {
+  border-color: var(--color-petspots);
+  background-color: var(--selected);
+}
+.field-theme div.rounded-control.border.bg-surface-subtle {
+  border-radius: 1.25rem;
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--selected) 45%, var(--surface));
+}
+
+/* Landing motion. Everything is fully visible without it; scroll effects only exist where the browser supports them. */
+@keyframes shop-swap {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes shop-in {
+  from { opacity: 0; transform: translateY(40px) scale(0.94); }
+}
+@keyframes vip-fill {
+  from { transform: translateX(-100%); }
+}
+@keyframes word {
+  from { opacity: 0; transform: translateY(0.5em) rotate(3deg); }
+}
+@keyframes chip {
+  from { opacity: 0; scale: 0.4; }
+}
+@keyframes drift {
+  50% { transform: translateY(-16px) rotate(10deg); }
+}
+@keyframes match {
+  0% { opacity: 0; transform: scale(0.6); }
+  15%, 75% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+@keyframes ribbon {
+  to { transform: translateX(-33.33%); }
+}
+@keyframes open-tag {
+  0% { opacity: 0; transform: rotate(-70deg); }
+  45% { opacity: 1; transform: rotate(18deg); }
+  70% { transform: rotate(-9deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes heart-beat {
+  0%, 60%, 100% { transform: scale(1); }
+  15% { transform: scale(1.18); }
+  30% { transform: scale(0.96); }
+  45% { transform: scale(1.1); }
+}
+@keyframes march {
+  to { stroke-dashoffset: -32; }
+}
+@keyframes step-ring {
+  0% { transform: scale(1); opacity: 0.45; }
+  30%, 100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes step-pop {
+  from { opacity: 0; transform: scale(0.5) rotate(-12deg); }
+}
+@keyframes sway {
+  30% { transform: rotate(-2deg); }
+  65% { transform: rotate(1.5deg); }
+}
+@keyframes radar {
+  from { transform: translate(-50%, -50%) scale(0.2); opacity: 0.9; }
+  to { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+@keyframes bob {
+  50% { transform: translateY(-5px); }
+}
+@keyframes marker {
+  from { background-size: 0 100%; }
+}
+@keyframes tag-swing {
+  0%, 100% { rotate: -5deg; }
+  50% { rotate: 5deg; }
+}
+@keyframes tap-me {
+  50% { transform: translateY(-4px) scale(1.05); }
+}
+@keyframes vip-shine {
+  0%, 55% { transform: translateX(0) skewX(-12deg); }
+  100% { transform: translateX(400%) skewX(-12deg); }
+}
+@keyframes vip-halo {
+  from { opacity: 0.85; scale: 1; }
+  to { opacity: 0; scale: 1.25; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(28px); }
+}
+.match { opacity: 0; }
+.vip-halo { opacity: 0; }
+.step-ring { opacity: 0; }
+.radar { opacity: 0; }
+.vip-shine { transform: translateX(-100%); }
+[data-pet] { cursor: pointer; }
+[data-depth] { transition: translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-magnet] { transition: translate 350ms cubic-bezier(0.2, 0.7, 0.2, 1), background-color 200ms, color 200ms; }
+[data-tilt] { transition: transform 400ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+@media (prefers-reduced-motion: no-preference) {
+  .open-tag { animation: open-tag 1.1s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+  .heart-beat { animation: heart-beat 2.4s ease-in-out infinite; }
+  .march { animation: march 1.6s linear infinite; }
+  .step-ring { animation: step-ring 3.6s ease-out infinite both; }
+  .group:hover .awning { animation: sway 700ms ease-in-out; }
+  .radar { animation: radar 3.3s ease-out infinite both; }
+  .bob { animation: bob 3s ease-in-out infinite; }
+  .faq-bubble:not([hidden]) { animation: chip 380ms cubic-bezier(0.2, 1.4, 0.4, 1) both; transform-origin: 0 100%; }
+  .tag-swing { animation: tag-swing 2.8s ease-in-out infinite; }
+  .tap-me { animation: tap-me 1.6s ease-in-out infinite; }
+  .vip-shine { animation: vip-shine 5s ease-in-out 1.2s infinite; }
+  .vip-halo { animation: vip-halo 2.2s ease-out 0.6s 4 both; }
+  .word { animation: word 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .chip { animation: chip 450ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  .drift { animation: drift 7s ease-in-out infinite; }
+  .match { animation: match 1.7s ease-out both; }
+  .shop-swap { animation: shop-swap 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .hero-shop { animation: shop-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .vip-fill { animation: vip-fill 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 500ms both; }
+  @supports (animation-timeline: view()) {
+    .ribbon { animation: ribbon linear both; animation-timeline: scroll(root); animation-range: 0 120vh; }
+    .step-pop { animation: step-pop linear both; animation-timeline: view(); animation-range: entry 10% entry 80%; }
+    .marker { animation: marker linear both; animation-timeline: view(); animation-range: entry 40% cover 45%; }
+    .rise { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
 }

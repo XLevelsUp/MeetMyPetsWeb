@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, FileText, ImagePlus, Upload, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, FileText, ImagePlus, Upload, X } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -132,7 +132,7 @@ export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSe
   );
 }
 
-// Multi- or single-choice pills; a real checkbox/radio underneath, so keyboard and screen readers work as usual.
+// Multi- or single-choice tiles in a tidy grid, so long lists stay short; a real checkbox/radio underneath, so keyboard and screen readers work as usual.
 export function ChoiceChips({
   name,
   options,
@@ -143,24 +143,34 @@ export function ChoiceChips({
   invalid,
 }: {
   name: string;
-  options: readonly { code: string; name: string; hint?: string }[];
+  options: readonly { code: string; name: string; hint?: string; icon?: string }[];
   value: string[];
   onChange: (next: string[]) => void;
   multiple?: boolean;
   describedBy?: string;
   invalid?: boolean;
 }) {
+  // Choices with a short description get larger tiles; on phones the description is left out to keep them in one row.
+  const hinted = options.some((o) => o.hint);
   return (
-    <div role="group" aria-describedby={describedBy} className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-describedby={describedBy}
+      className={cn(
+        "grid gap-2",
+        hinted ? (options.length === 3 ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4") : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
+      )}
+    >
       {options.map((o) => {
         const checked = value.includes(o.code);
         return (
           <label
             key={o.code}
             className={cn(
-              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-3.5 py-2 text-[15px] font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-text",
-              checked ? "border-primary-text bg-selected text-ink" : "bg-surface text-ink hover:bg-surface-subtle",
+              "flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-2xl border-2 px-2.5 py-2 text-left text-sm leading-tight font-semibold transition-[background-color,border-color,color,scale] duration-200 active:scale-[0.97] sm:px-3.5 sm:text-[15px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-text",
+              checked ? "border-petspots bg-petspots text-white shadow-[0_10px_22px_-14px_rgb(64_86_244/0.9)]" : "border-line bg-surface text-ink hover:border-petspots-text",
               invalid && !checked && "border-error/60",
+              hinted && options.length === 3 && "flex-col justify-center text-center sm:flex-row sm:justify-start sm:text-left",
             )}
           >
             <input
@@ -173,17 +183,18 @@ export function ChoiceChips({
             />
             <span
               aria-hidden="true"
-              className={cn(
-                "flex size-4 shrink-0 items-center justify-center border-2",
-                multiple ? "rounded-[4px]" : "rounded-full",
-                checked ? "border-primary bg-primary" : "border-ink-faint",
-              )}
+              className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors", checked ? "border-white bg-white text-petspots" : "border-ink-faint")}
             >
-              {checked ? <span className={cn("bg-on-primary", multiple ? "size-1.5 rounded-[1px]" : "size-1.5 rounded-full")} /> : null}
+              {checked ? <Check className="size-3.5 motion-safe:animate-[pop-in_200ms_ease-out]" strokeWidth={3.5} /> : null}
             </span>
-            <span className="flex flex-col">
+            {o.icon ? (
+              <span aria-hidden="true" className="text-lg leading-none">
+                {o.icon}
+              </span>
+            ) : null}
+            <span className="flex min-w-0 flex-col break-words">
               {o.name}
-              {o.hint ? <span className="text-xs font-normal text-ink-muted">{o.hint}</span> : null}
+              {o.hint ? <span className={cn("mt-0.5 hidden text-xs font-normal sm:block", checked ? "text-white/85" : "text-ink-muted")}>{o.hint}</span> : null}
             </span>
           </label>
         );
@@ -254,7 +265,7 @@ export function FileField({
   return (
     <div>
       {file ? (
-        <div className="flex items-center gap-3 rounded-control border bg-surface p-3">
+        <div className="flex items-center gap-3 rounded-2xl border bg-surface p-3 ring-1 ring-petspots/20">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local preview of an unsaved file; next/image cannot optimise blob: URLs.
             <img src={preview} alt="" className="size-14 shrink-0 rounded-sm object-cover" />
@@ -293,12 +304,14 @@ export function FileField({
             pick(e.dataTransfer.files?.[0]);
           }}
           className={cn(
-            "flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-control border-2 border-dashed bg-surface px-4 py-5 text-center transition-colors hover:bg-surface-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-text",
+            "flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-petspots-text/35 bg-selected/60 px-4 py-6 text-center transition-colors hover:border-petspots-text hover:bg-selected has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-text",
             invalid && "border-error/70",
             dragging && "border-primary-text bg-selected",
           )}
         >
-          {kind === "image" ? <ImagePlus className="size-6 text-primary-text" aria-hidden="true" /> : <Upload className="size-6 text-primary-text" aria-hidden="true" />}
+          <span className="mb-1 flex size-11 items-center justify-center rounded-full bg-surface text-primary-text shadow-[0_8px_18px_-10px_rgb(10_16_60/0.5)]">
+            {kind === "image" ? <ImagePlus className="size-5" aria-hidden="true" /> : <Upload className="size-5" aria-hidden="true" />}
+          </span>
           <span className="text-[15px] font-semibold text-ink">{dragging ? "Drop it here" : kind === "image" ? "Add photo" : "Upload file"}</span>
           <span className="hidden text-xs text-ink-muted md:block">or drag and drop</span>
           <span className="text-xs text-ink-muted">{requirements}</span>

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: { default: site.name, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
-  // Kept out of search engines until the landing page and verified business pages launch.
+  // Off by default: the home page, /register and verified business pages switch it on for themselves.
   robots: { index: false, follow: false },
 };
 

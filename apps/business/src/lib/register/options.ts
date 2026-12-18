@@ -20,12 +20,12 @@ export const CATEGORIES = [
 export type CategoryCode = (typeof CATEGORIES)[number]["code"];
 
 export const PET_TYPES = [
-  { code: "dogs", name: "Dogs" },
-  { code: "cats", name: "Cats" },
-  { code: "birds", name: "Birds" },
-  { code: "fish", name: "Fish" },
-  { code: "small_animals", name: "Small animals" },
-  { code: "exotic", name: "Exotic pets" },
+  { code: "dogs", name: "Dogs", icon: "🐶" },
+  { code: "cats", name: "Cats", icon: "🐱" },
+  { code: "birds", name: "Birds", icon: "🐦" },
+  { code: "fish", name: "Fish", icon: "🐟" },
+  { code: "small_animals", name: "Small animals", icon: "🐹" },
+  { code: "exotic", name: "Exotic pets", icon: "🦎" },
 ] as const;
 
 export const PRODUCT_CATEGORIES = [
@@ -121,11 +121,16 @@ export const SERVICE_SUGGESTIONS: Partial<Record<CategoryCode, string[]>> = {
 // Backend limits (business-backend.md §3.2, §4, §7).
 export const LIMITS = {
   nameMax: 80,
-  descriptionMin: 150,
+  // Matches business.submit_for_review: required, at most 750 characters, no minimum.
   descriptionMax: 750,
   taglineMax: 60,
   serviceNameMax: 80,
   serviceNoteMax: 200,
+  shortTextMax: 60,
+  addressMax: 200,
+  urlMax: 300,
+  kmMax: 500,
+  priceMax: 1_000_000,
   fileMaxBytes: 10 * 1024 * 1024,
   passwordMin: 8,
 } as const;

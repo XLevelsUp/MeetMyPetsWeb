@@ -188,10 +188,15 @@ export const isVet = (f: FormOne) => f.categories.includes("veterinary");
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PIN_RE = /^[1-9][0-9]{5}$/;
-const PHONE_RE = /^\+?[0-9\s-]{10,15}$/;
+// An Indian mobile or landline: 10 digits, optionally after +91, 91 or 0; spaces and hyphens are ignored.
+export function phoneDigits(v: string): string | null {
+  const d = v.replace(/[\s-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, "");
+  return /^[1-9]\d{9}$/.test(d) ? d : null;
+}
 const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
-const positive = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) > 0;
+const positive = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= LIMITS.kmMax;
+const validPrice = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= LIMITS.priceMax;
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SLUG_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -222,7 +227,7 @@ export type Errors = Record<string, string>;
 export function validateStart(f: FormOne): Errors {
   const e: Errors = {};
   if (!f.ownerName.trim()) e.ownerName = "Enter the owner's full name.";
-  if (!PHONE_RE.test(f.phone.trim())) e.phone = "Enter a phone number with 10 digits.";
+  if (!phoneDigits(f.phone)) e.phone = "Enter a phone number with 10 digits.";
   if (!EMAIL_RE.test(f.businessEmail.trim())) e.businessEmail = "Enter your email, like hello@yourbusiness.in.";
   else if (!f.emailVerified) e.businessEmail = "Verify your email to continue.";
   return e;
@@ -246,9 +251,8 @@ export function validateStep(step: StepId, f: FormOne): Errors {
     const slugProblem = slugIssue(f.slug);
     if (slugProblem) e.slug = slugProblem;
     const n = f.description.trim().length;
-    if (n < LIMITS.descriptionMin || n > LIMITS.descriptionMax) {
-      e.description = `Write ${LIMITS.descriptionMin}–${LIMITS.descriptionMax} characters about your business. You have ${n}.`;
-    }
+    if (n === 0) e.description = "Write a few words about your business.";
+    else if (n > LIMITS.descriptionMax) e.description = `Keep it to ${LIMITS.descriptionMax} characters. You have ${n}.`;
   }
 
   if (step === 2) {
@@ -259,17 +263,17 @@ export function validateStep(step: StepId, f: FormOne): Errors {
   if (step === 3) {
     if (sellsProducts(f.businessModel)) {
       if (f.fulfilmentModes.length === 0) e.fulfilmentModes = "Choose how customers get your products.";
-      if (f.fulfilmentModes.includes("local_delivery") && !positive(f.deliveryRadiusKm)) e.deliveryRadiusKm = "Enter how far you deliver, in km.";
+      if (f.fulfilmentModes.includes("local_delivery") && !positive(f.deliveryRadiusKm)) e.deliveryRadiusKm = `Enter how far you deliver, up to ${LIMITS.kmMax} km.`;
       if (f.productCategories.length === 0) e.productCategories = "Choose at least one product category.";
       if (f.productCategories.includes("other") && !f.otherProductCategory.trim()) e.otherProductCategory = "Tell us your other product category.";
     }
     if (offersServices(f.businessModel)) {
       if (f.serviceModes.length === 0) e.serviceModes = "Choose where your services happen.";
-      if (f.serviceModes.includes("home_visit") && !positive(f.serviceAreaKm)) e.serviceAreaKm = "Enter how far you'll travel to a customer's home, in km.";
+      if (f.serviceModes.includes("home_visit") && !positive(f.serviceAreaKm)) e.serviceAreaKm = `Enter how far you'll travel to a customer's home, up to ${LIMITS.kmMax} km.`;
       if (!f.services.some((s) => s.name.trim())) e.services = "Add at least one service.";
       f.services.forEach((s, i) => {
         if (!s.name.trim()) return;
-        if (s.priceType !== "on_request" && !(s.price.trim() !== "" && Number(s.price) >= 0)) e[`services.${i}.price`] = "Enter a valid price, or choose On request.";
+        if (s.priceType !== "on_request" && !validPrice(s.price)) e[`services.${i}.price`] = "Enter a valid price, or choose On request.";
       });
     }
   }
@@ -287,7 +291,7 @@ export function validateStep(step: StepId, f: FormOne): Errors {
       if (!PIN_RE.test(f.pinCode.trim())) e.pinCode = "Enter a 6-digit PIN code.";
       if (f.latitude === null || f.longitude === null) e.mapPin = "Place your business on the map: search the address, paste a Google Maps link, or tap the map.";
     }
-    if (!f.whatsappSameAsPhone && f.whatsapp.trim() && !PHONE_RE.test(f.whatsapp.trim())) e.whatsapp = "Enter a WhatsApp number with 10 digits.";
+    if (!f.whatsappSameAsPhone && f.whatsapp.trim() && !phoneDigits(f.whatsapp)) e.whatsapp = "Enter a WhatsApp number with 10 digits.";
   }
 
   if (step === 5) {
@@ -317,7 +321,7 @@ export function validateOptional(o: Optional): Errors {
   if (o.socialUrl.trim() && !/^https?:\/\/\S+\.\S+/.test(o.socialUrl.trim())) e.socialUrl = "Enter a full link starting with https://";
   o.products.forEach((p, i) => {
     if (!p.name.trim()) e[`products.${i}.name`] = "Enter a product name.";
-    if (p.price.trim() && !(Number(p.price) >= 0)) e[`products.${i}.price`] = "Enter a valid price.";
+    if (p.price.trim() && !validPrice(p.price)) e[`products.${i}.price`] = "Enter a valid price.";
   });
   o.holidays.forEach((h, i) => {
     if (!h.date) e[`holidays.${i}`] = "Choose a date.";

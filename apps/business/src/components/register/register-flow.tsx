@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BadgeCheck, Check, CircleAlert, Clock, Link2, LoaderCircle, PartyPopper } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, BadgeCheck, Check, CircleAlert, Clock, Eye, Hammer, Link2, LoaderCircle, PartyPopper, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
@@ -16,6 +16,9 @@ import { TouchContext } from "@/components/register/fields";
 import { LivePreview } from "@/components/register/live-preview";
 import { OptionalDetails } from "@/components/register/optional-details";
 import { StepAccount } from "@/components/register/account-step";
+import { ShopProgress } from "@/components/register/shop-progress";
+import Link from "next/link";
+
 import { Button, ButtonLink } from "@/components/ui";
 import { site } from "@/config/business";
 import { onSignedIn, PREVIEW_KEY, SAVING_CONNECTED, signedInEmail } from "@/lib/register/connection";
@@ -28,6 +31,7 @@ import {
   isVet,
   offersServices,
   sellsProducts,
+  slugify,
   STEP_IDS,
   validateOptional,
   validateStart,
@@ -38,6 +42,7 @@ import {
   type Optional,
   type StepId,
 } from "@/lib/register/form-state";
+import { CATEGORIES } from "@/lib/register/options";
 import { cn } from "@/lib/utils";
 
 // `minutes` is a rough guide per step for the "about N min left" line; id 0 is the account step shown before the business steps.
@@ -108,6 +113,30 @@ function loadDraft(): { f: FormOne; o: Optional; step: StepId } {
     // A broken draft is ignored; the form starts empty.
   }
   return { f: emptyFormOne(), o: emptyOptional(), step: 1 };
+}
+
+// "Claim this page" on the landing page sends ?name= and ?type=; they only fill what's still empty.
+function withClaim(draft: { f: FormOne; o: Optional; step: StepId }, query: URLSearchParams): { f: FormOne; o: Optional; step: StepId } {
+  const name = (query.get("name") ?? "").trim().slice(0, 60);
+  const category = CATEGORIES.find((c) => c.code === query.get("type"))?.code;
+  const f = { ...draft.f };
+  if (name && !f.businessName.trim()) {
+    f.businessName = name;
+    if (!f.slugEdited) f.slug = slugify(name);
+  }
+  if (category && f.categories.length === 0) {
+    f.categories = [category];
+    f.primaryCategory = category;
+  }
+  return { ...draft, f };
+}
+
+// Saved answers over typed ones, except that a draft saved before it had a name or category keeps what was just claimed.
+function withSaved(prev: FormOne, saved: Partial<FormOne>): FormOne {
+  const next = { ...prev, ...withoutUndefined(saved) };
+  if (!next.businessName) Object.assign(next, { businessName: prev.businessName, slug: prev.slug, slugEdited: prev.slugEdited });
+  if (next.categories.length === 0) Object.assign(next, { categories: prev.categories, primaryCategory: prev.primaryCategory });
+  return next;
 }
 
 const subscribeNothing = () => () => {};
@@ -197,7 +226,9 @@ export function RegisterFlow() {
 }
 
 function Flow() {
-  const [initial] = useState(loadDraft);
+  // From the router, not window.location: coming from the landing page, the address bar updates only after this first render.
+  const query = useSearchParams();
+  const [initial] = useState(() => withClaim(loadDraft(), query));
   const [f, setF] = useState<FormOne>(initial.f);
   const [o, setO] = useState<Optional>(initial.o);
   const [files, setFiles] = useState<FormFiles>(emptyFiles);
@@ -210,6 +241,8 @@ function Flow() {
   const [submitting, setSubmitting] = useState(false);
   // A short encouraging line after each Next.
   const [cheer, setCheer] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const closePreview = useCallback(() => setPreviewOpen(false), []);
   // Saving to the database: Next is busy while a step saves; a failed save shows its message above the step.
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<{ message: string; missing: string[] } | null>(null);
@@ -239,7 +272,7 @@ function Flow() {
       try {
         const draft = await loadMyDraft();
         if (!active || !draft) return;
-        setF((prev) => ({ ...prev, ...withoutUndefined(draft.f), businessEmail: email, emailVerified: true }));
+        setF((prev) => ({ ...withSaved(prev, draft.f), businessEmail: email, emailVerified: true }));
         setStep(draft.step);
         if (draft.f.ownerName && draft.f.phone) setOnAccount(false);
         setCheer(welcomeBack(draft.reason));
@@ -303,7 +336,7 @@ function Flow() {
           businessId = draft.f.businessId ?? null;
           uploaded.current = { logo: null, cover: null };
           // The name and phone just typed win over the saved ones.
-          setF((prev) => ({ ...prev, ...withoutUndefined(draft.f), ownerName: prev.ownerName, phone: prev.phone }));
+          setF((prev) => ({ ...withSaved(prev, draft.f), ownerName: prev.ownerName, phone: prev.phone }));
           if (draft.resumed) {
             to = draft.step;
             message = welcomeBack(draft.reason);
@@ -479,10 +512,10 @@ function Flow() {
           showEmergency={isVet(f)}
         />
         <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" onClick={() => void finishOptional(true)}>
+          <Button type="button" variant="secondary" className="h-13 rounded-2xl border-2 px-6 text-base" onClick={() => void finishOptional(true)}>
             Skip for now
           </Button>
-          <Button type="button" onClick={() => void finishOptional(false)} disabled={saving}>
+          <Button type="button" className="h-13 rounded-2xl px-7 text-base shadow-[0_14px_30px_-14px_rgb(64_86_244/0.9)]" onClick={() => void finishOptional(false)} disabled={saving}>
             Save details
           </Button>
         </div>
@@ -496,18 +529,27 @@ function Flow() {
   return (
     <div className={cn("mx-auto grid w-full max-w-6xl grid-cols-1 gap-10", !onAccount && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
       <div className="flex min-w-0 flex-col gap-6">
-      <header className="flex flex-col gap-4">
-        <div>
-          <h1 className="font-heading text-[28px] leading-tight font-semibold text-ink md:text-[32px]">Register your business</h1>
+      <header className="relative overflow-hidden rounded-[2rem] bg-[#0d1233] px-4 pt-4 pb-4 text-white shadow-[0_34px_70px_-30px_rgb(10_16_60/0.85)] ring-1 ring-white/10 md:px-7 md:pt-5 [&_:focus-visible]:outline-white">
+        <span aria-hidden="true" className="absolute -right-12 -bottom-20 size-64 rounded-full bg-petspots/35 blur-2xl" />
+        <div className="relative grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 md:grid-cols-[5.5rem_minmax(0,1fr)] md:gap-6">
+          <ShopProgress progress={(view + 1) / STEPS.length} name={f.businessName} />
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[13px] font-bold">
+              <Hammer className="size-3.5" aria-hidden="true" />
+              {Math.round(((view + 1) / STEPS.length) * 100)}% built
+            </p>
+            <h1 className="mt-1.5 font-heading text-[21px] leading-tight font-semibold text-balance md:text-[28px]">Create your free PetSpots page</h1>
+            <p className="mt-1 hidden text-[15px] text-[#dfe4ff] md:block">Watch your shop come together as you go. Every step is saved automatically.</p>
+          </div>
         </div>
 
-        <nav aria-label="Registration steps">
-          <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-ink-muted" aria-live="polite">
+        <nav aria-label="Registration steps" className="relative mt-4">
+          <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-[#dfe4ff]" aria-live="polite">
             <span>
-              Step {view + 1} of {STEPS.length} · <span className="text-ink">{meta.title}</span>
+              Step {view + 1} of {STEPS.length} · <span className="text-white">{meta.title}</span>
             </span>
             <span className="flex items-center gap-3 font-normal">
-              <span className="hidden items-center gap-1 text-success sm:inline-flex">
+              <span className="hidden items-center gap-1 sm:inline-flex">
                 <Check className="size-3.5" aria-hidden="true" />
                 Saved automatically
               </span>
@@ -515,7 +557,7 @@ function Flow() {
             </span>
           </p>
           {/* Numbered circles joined by a line that fills as steps are finished; finished steps can be reopened. */}
-          <ol className="mt-1 flex items-center md:pb-6">
+          <ol className="mt-1 flex items-center md:pb-5">
             {STEPS.map((s, i) => {
               const done = s.id < view;
               const current = s.id === view;
@@ -529,9 +571,9 @@ function Flow() {
                     title={done ? `Back to ${s.title}` : undefined}
                     className={cn(
                       "relative flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold transition-all duration-300",
-                      done && "cursor-pointer border-primary bg-primary text-on-primary hover:scale-110 hover:shadow-md active:scale-95",
-                      current && "cursor-default border-primary bg-selected text-primary-text ring-4 ring-primary/15",
-                      !done && !current && "cursor-not-allowed border-line bg-surface text-ink-faint",
+                      done && "cursor-pointer border-white bg-white text-[#2a3bc4] hover:scale-110 hover:shadow-md active:scale-95",
+                      current && "cursor-default border-zest bg-zest text-[#0d1233] ring-4 ring-white/30",
+                      !done && !current && "cursor-not-allowed border-white/35 bg-transparent text-white/70",
                     )}
                   >
                     {done ? <Check className="size-4 motion-safe:animate-[pop-in_250ms_ease-out]" aria-hidden="true" /> : <span aria-hidden="true">{s.id + 1}</span>}
@@ -540,7 +582,7 @@ function Flow() {
                       className={cn(
                         "absolute top-full mt-1.5 hidden whitespace-nowrap text-[11px] font-semibold md:block",
                         i === 0 ? "left-0" : i === STEPS.length - 1 ? "right-0" : "left-1/2 -translate-x-1/2",
-                        current ? "text-ink" : done ? "text-ink-muted" : "text-ink-faint",
+                        current ? "text-white" : done ? "text-[#dfe4ff]" : "text-white/60",
                       )}
                     >
                       {s.title}
@@ -548,8 +590,8 @@ function Flow() {
                     <span className="sr-only">{`Step ${s.id + 1}: ${s.title}${done ? ", completed, go back" : current ? ", current" : ""}`}</span>
                   </button>
                   {i < STEPS.length - 1 ? (
-                    <span className="mx-1 h-1 flex-1 overflow-hidden rounded-full bg-line sm:mx-2" aria-hidden="true">
-                      <span className={cn("block h-full rounded-full bg-primary transition-all duration-500 ease-out", done ? "w-full" : "w-0")} />
+                    <span className="mx-1 h-1 flex-1 overflow-hidden rounded-full bg-white/25 sm:mx-2" aria-hidden="true">
+                      <span className={cn("block h-full rounded-full bg-white transition-all duration-500 ease-out", done ? "w-full" : "w-0")} />
                     </span>
                   ) : null}
                 </li>
@@ -560,15 +602,15 @@ function Flow() {
       </header>
 
       {cheer ? (
-        <p role="status" className="flex items-center gap-2 rounded-control border border-success/30 bg-success/10 px-4 py-3 text-[15px] font-semibold break-all text-ink motion-safe:animate-[step-in_300ms_ease-out]">
-          <PartyPopper className="size-5 shrink-0 text-success" aria-hidden="true" />
+        <p role="status" className="relative -mt-2 ml-6 flex items-center gap-2 self-start rounded-2xl rounded-tl-sm bg-zest px-4 py-3 text-[15px] font-semibold break-words text-[#0d1233] shadow-[0_12px_26px_-16px_rgb(10_16_60/0.6)] motion-safe:animate-[step-in_300ms_ease-out] md:ml-10">
+          <PartyPopper className="size-5 shrink-0" aria-hidden="true" />
           {cheer}
         </p>
       ) : null}
 
       <div key={view} className="flex flex-col gap-6 motion-safe:animate-[step-in_300ms_ease-out]">
       <div className={cn(onAccount && "sr-only")}>
-        <h2 className="font-heading text-xl font-semibold text-ink md:text-2xl">{meta.title}</h2>
+        <h2 className="font-heading text-2xl font-semibold text-ink md:text-[1.75rem]">{meta.title}</h2>
         <p className="mt-1 text-[15px] text-ink-muted">
           {meta.lead} <span className="text-sm whitespace-nowrap">(<span className="font-semibold text-error">*</span> required)</span>
         </p>
@@ -590,7 +632,7 @@ function Flow() {
 
       {view === LAST_STEP ? (
         <div className="flex flex-col gap-2">
-          <label className={cn("flex min-h-11 cursor-pointer items-start gap-3 rounded-card border bg-surface p-4", termsProblem && !accepted && "border-error")}>
+          <label className={cn("flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border-2 bg-surface p-4 transition-colors md:p-5", accepted ? "border-petspots bg-selected" : "border-line hover:border-petspots-text", termsProblem && !accepted && "border-error")}>
             <input
               type="checkbox"
               checked={accepted}
@@ -625,32 +667,65 @@ function Flow() {
       {onAccount && !startDone ? (
         <p className="-mb-3 text-sm text-ink-muted sm:text-right">Verify your email and add your name and phone to continue.</p>
       ) : null}
-      <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-between">
+      <div className="hidden gap-3 border-t pt-6 lg:flex lg:justify-between">
         {view > 0 ? (
-          <Button type="button" variant="secondary" onClick={() => goTo((view - 1) as ViewId)}>
+          <Button type="button" variant="secondary" className="h-13 rounded-2xl border-2 px-6 text-base" onClick={() => goTo((view - 1) as ViewId)}>
             <ArrowLeft className="size-5" aria-hidden="true" />
             Back
           </Button>
         ) : (
-          <ButtonLink href="/" variant="secondary">
+          <ButtonLink href="/" variant="secondary" className="h-13 rounded-2xl border-2 px-6 text-base">
             Cancel
           </ButtonLink>
         )}
         {view < LAST_STEP ? (
-          <Button type="button" onClick={() => void (onAccount ? finishAccount() : next())} disabled={saving || (onAccount && !startDone)}>
+          <Button type="button" className="h-13 rounded-2xl px-7 text-base shadow-[0_14px_30px_-14px_rgb(64_86_244/0.9)]" onClick={() => void (onAccount ? finishAccount() : next())} disabled={saving || (onAccount && !startDone)}>
             {saving ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
             {saving ? "Saving…" : `Next: ${STEPS[onAccount ? step : view + 1].title}`}
             <ArrowRight className="size-5" aria-hidden="true" />
           </Button>
         ) : (
-          <Button type="button" onClick={() => void submit()} disabled={submitting}>
+          <Button type="button" className="h-13 rounded-2xl px-7 text-base shadow-[0_14px_30px_-14px_rgb(64_86_244/0.9)]" onClick={() => void submit()} disabled={submitting}>
             {submitting ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}
             {submitting ? "Submitting…" : "Submit"}
           </Button>
         )}
       </div>
+      {/* Phones and tablets: Back, Preview and Next float at the bottom, so moving on never needs a scroll. */}
+      <div className="h-20 lg:hidden" aria-hidden="true" />
+      <nav aria-label="Form navigation" className="fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl items-center gap-2 rounded-full bg-petspots p-1.5 shadow-[0_18px_40px_-12px_rgb(64_86_244/0.75)] ring-1 ring-white/20 lg:hidden [&_:focus-visible]:outline-white">
+        {view > 0 ? (
+          <button type="button" onClick={() => goTo((view - 1) as ViewId)} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-white hover:bg-white/10 active:scale-95">
+            <ArrowLeft className="size-5 shrink-0" aria-hidden="true" />
+            Back
+          </button>
+        ) : (
+          <Link href="/" className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-white hover:bg-white/10 active:scale-95">
+            <X className="size-5 shrink-0" aria-hidden="true" />
+            Cancel
+          </Link>
+        )}
+        {onAccount ? null : (
+          <button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-white/15 px-3 text-[15px] font-semibold text-white hover:bg-white/20 active:scale-95">
+            <Eye className="size-5 shrink-0" aria-hidden="true" />
+            Preview
+          </button>
+        )}
+        {view < LAST_STEP ? (
+          <button type="button" onClick={() => void (onAccount ? finishAccount() : next())} disabled={saving || (onAccount && !startDone)} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-3 text-[15px] font-bold text-petspots-text shadow-sm active:scale-95 disabled:opacity-50">
+            {saving ? <LoaderCircle className="size-5 shrink-0 animate-spin" aria-hidden="true" /> : null}
+            {saving ? "Saving…" : "Next"}
+            {saving ? null : <ArrowRight className="size-5 shrink-0" aria-hidden="true" />}
+          </button>
+        ) : (
+          <button type="button" onClick={() => void submit()} disabled={submitting} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-3 text-[15px] font-bold text-petspots-text shadow-sm active:scale-95 disabled:opacity-50">
+            {submitting ? <LoaderCircle className="size-5 shrink-0 animate-spin" aria-hidden="true" /> : null}
+            {submitting ? "Submitting…" : "Submit"}
+          </button>
+        )}
+      </nav>
       </div>
-      {onAccount ? null : <LivePreview f={f} files={files} />}
+      {onAccount ? null : <LivePreview f={f} files={files} open={previewOpen} onClose={closePreview} />}
     </div>
   );
 }

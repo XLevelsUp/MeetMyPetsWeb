@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Link2, LocateFixed, MapPin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { CircleCheck, Link2, LocateFixed, MapPin, Plus, Search, Sparkles, Trash2, PawPrint } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
@@ -82,6 +82,7 @@ function DistanceInput({
           id={id}
           inputMode="decimal"
           placeholder="e.g. 5"
+          maxLength={5}
           value={value}
           onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
           aria-describedby={describedBy}
@@ -112,9 +113,12 @@ function DistanceInput({
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-6 rounded-card border bg-surface p-4 md:p-6">
+    <fieldset className="field-theme flex flex-col gap-6 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
       <legend className="sr-only">{title}</legend>
-      <h3 aria-hidden="true" className="font-heading text-lg font-semibold text-ink">
+      <h3 aria-hidden="true" className="flex items-center gap-2.5 font-heading text-lg font-semibold text-ink md:text-xl">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-[#0d1233]">
+          <PawPrint className="size-4" />
+        </span>
         {title}
       </h3>
       {children}
@@ -162,7 +166,7 @@ export function StepBusiness({ f, set, errors }: StepProps) {
         {f.categories.includes("other") ? (
           <Field label="Other category" name="otherCategory" required error={errors.otherCategory}>
             {({ id, describedBy, invalid }) => (
-              <TextInput id={id} value={f.otherCategory} onChange={(e) => set({ otherCategory: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+              <TextInput id={id} maxLength={LIMITS.shortTextMax} value={f.otherCategory} onChange={(e) => set({ otherCategory: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
             )}
           </Field>
         ) : null}
@@ -251,8 +255,8 @@ export function StepBusiness({ f, set, errors }: StepProps) {
             <TextArea
               id={id}
               value={f.description}
-              min={LIMITS.descriptionMin}
               max={LIMITS.descriptionMax}
+              maxLength={LIMITS.descriptionMax}
               onChange={(e) => set({ description: e.target.value })}
               aria-describedby={describedBy}
               aria-invalid={invalid}
@@ -365,7 +369,7 @@ export function StepOffer({ f, set, errors }: StepProps) {
           {f.productCategories.includes("other") ? (
             <Field label="Other product category" name="otherProductCategory" required error={errors.otherProductCategory}>
               {({ id, describedBy, invalid }) => (
-                <TextInput id={id} value={f.otherProductCategory} onChange={(e) => set({ otherProductCategory: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+                <TextInput id={id} maxLength={LIMITS.shortTextMax} value={f.otherProductCategory} onChange={(e) => set({ otherProductCategory: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
               )}
             </Field>
           ) : null}
@@ -412,6 +416,7 @@ export function StepOffer({ f, set, errors }: StepProps) {
                   Amount (₹)
                   <TextInput
                     inputMode="decimal"
+                    maxLength={9}
                     value={s.price}
                     disabled={s.priceType === "on_request"}
                     onChange={(e) => updateService(i, { price: e.target.value })}
@@ -677,19 +682,19 @@ export function StepLocation({ f, set, errors }: StepProps) {
             {!online ? (
               <Field label="Street address" name="addressLine1" required error={errors.addressLine1}>
                 {({ id, describedBy, invalid }) => (
-                  <TextInput id={id} autoComplete="address-line1" value={f.addressLine1} onChange={(e) => set({ addressLine1: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+                  <TextInput id={id} autoComplete="address-line1" maxLength={LIMITS.addressMax} value={f.addressLine1} onChange={(e) => set({ addressLine1: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
                 )}
               </Field>
             ) : null}
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               {!online ? (
                 <Field label="Area or locality">
-                  {({ id }) => <TextInput id={id} value={f.area} onChange={(e) => set({ area: e.target.value })} />}
+                  {({ id }) => <TextInput id={id} maxLength={LIMITS.shortTextMax} value={f.area} onChange={(e) => set({ area: e.target.value })} />}
                 </Field>
               ) : null}
               <Field label="City" name="city" required error={errors.city}>
                 {({ id, describedBy, invalid }) => (
-                  <TextInput id={id} autoComplete="address-level2" value={f.city} onChange={(e) => set({ city: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+                  <TextInput id={id} autoComplete="address-level2" maxLength={LIMITS.shortTextMax} value={f.city} onChange={(e) => set({ city: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
                 )}
               </Field>
               {!online ? (
@@ -834,7 +839,7 @@ export function StepLocation({ f, set, errors }: StepProps) {
         {!f.whatsappSameAsPhone ? (
           <Field label="WhatsApp number" optional name="whatsapp" error={errors.whatsapp}>
             {({ id, describedBy, invalid }) => (
-              <TextInput id={id} type="tel" inputMode="tel" placeholder="+91 98765 43210" value={f.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+              <TextInput id={id} type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} value={f.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
             )}
           </Field>
         ) : null}

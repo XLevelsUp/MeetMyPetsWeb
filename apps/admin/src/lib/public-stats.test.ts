@@ -5,7 +5,7 @@ import { makeSupabaseMock } from "@/test/supabase-mock";
 const holder = vi.hoisted(() => ({ admin: null as ReturnType<typeof makeSupabaseMock> | null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => holder.admin }));
 
-import { fetchMatchStats } from "@/lib/public-stats";
+import { fetchBusinessVipCount, fetchMatchStats } from "@/lib/public-stats";
 
 function configure() {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
@@ -114,5 +114,25 @@ describe("fetchMatchStats", () => {
     vi.stubEnv("SUPABASE_SECRET_KEY", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
     expect(await fetchMatchStats()).toMatchObject({ ok: false, reason: "unconfigured" });
+  });
+});
+
+describe("fetchBusinessVipCount", () => {
+  it("returns only the number of submitted businesses and the cap", async () => {
+    configure();
+    const mock = makeSupabaseMock({ "business.businesses": { count: 12 } });
+    holder.admin = mock;
+    expect(await fetchBusinessVipCount()).toEqual({ ok: true, data: { claimed: 12, cap: 1000 } });
+    // An unfinished draft or a closed business must never use up a place.
+    expect(mock.calls[0].filters).toEqual([
+      { method: "is", args: ["deleted_at", null] },
+      { method: "neq", args: ["status", "draft"] },
+    ]);
+  });
+
+  it("fails without inventing a number", async () => {
+    configure();
+    holder.admin = makeSupabaseMock({ "business.businesses": { error: { message: "down" } } });
+    expect(await fetchBusinessVipCount()).toMatchObject({ ok: false, reason: "query_failed" });
   });
 });

@@ -99,7 +99,7 @@ export function BusinessDetail({ id }: { id: string }) {
   // Review data (closed businesses have none); it adds the legal name, documents and decision history.
   const review = reviewQuery.data ?? null;
   const reviewable = !b.closed && REVIEWABLE.has(b.status ?? "");
-  const pageUrl = b.slug ? `${text.pageBase}/${b.slug}` : null;
+  const pageUrl = b.slug && text.pageBase ? `${text.pageBase}/${b.slug}` : null;
   const primary = safeColour(b.primaryColor);
   const secondary = safeColour(b.secondaryColor) ?? primary;
   // Cover photo if they have one, else their two brand colours, else the panel's own primary.

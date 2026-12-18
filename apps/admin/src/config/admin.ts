@@ -452,8 +452,8 @@ export const copy = {
   },
   businesses: {
     title: "Business Directory",
-    // Where each business's public page lives: {pageBase}/{slug}.
-    pageBase: "https://spots.meetmypets.app",
+    // Where each business's public page lives: {pageBase}/{slug}. Set per environment; unset hides the link rather than pointing at another environment's site.
+    pageBase: process.env.NEXT_PUBLIC_PETSPOTS_URL?.replace(/\/+$/, "") || null,
     subtitle: "Every business registered on PetSpots, with its status and details.",
     searchPlaceholder: "Search business name, website address, city, email, or paste an ID…",
     statusOptions: {

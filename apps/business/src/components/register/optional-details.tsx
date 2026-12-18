@@ -36,7 +36,7 @@ export function OptionalDetails({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-6 rounded-card border bg-surface p-4 md:p-6">
+      <section className="field-theme flex flex-col gap-6 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
         <h3 className="font-heading text-lg font-semibold text-ink">More about you</h3>
         <Field label="Tagline" error={errors.tagline}>
           {({ id, describedBy, invalid }) => (
@@ -51,7 +51,7 @@ export function OptionalDetails({
           </Field>
           <Field label="Instagram or social media link" error={errors.socialUrl}>
             {({ id, describedBy, invalid }) => (
-              <TextInput id={id} type="url" inputMode="url" value={o.socialUrl} placeholder="https://instagram.com/yourbusiness" onChange={(e) => set({ socialUrl: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+              <TextInput id={id} type="url" inputMode="url" maxLength={LIMITS.urlMax} value={o.socialUrl} placeholder="https://instagram.com/yourbusiness" onChange={(e) => set({ socialUrl: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
             )}
           </Field>
         </div>
@@ -65,10 +65,10 @@ export function OptionalDetails({
       </section>
 
       {showProducts ? (
-        <section className="flex flex-col gap-5 rounded-card border bg-surface p-4 md:p-6">
+        <section className="field-theme flex flex-col gap-5 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
           <h3 className="font-heading text-lg font-semibold text-ink">Products</h3>
           <Field label="Top brands you stock">
-            {({ id, describedBy }) => <TextInput id={id} value={o.topBrands} placeholder="e.g. Royal Canin, Pedigree, Drools" onChange={(e) => set({ topBrands: e.target.value })} aria-describedby={describedBy} />}
+            {({ id, describedBy }) => <TextInput id={id} maxLength={LIMITS.addressMax} value={o.topBrands} placeholder="e.g. Royal Canin, Pedigree, Drools" onChange={(e) => set({ topBrands: e.target.value })} aria-describedby={describedBy} />}
           </Field>
           <div className="flex flex-col gap-3">
             <p className="text-[15px] font-semibold text-ink">Product showcase</p>
@@ -80,7 +80,7 @@ export function OptionalDetails({
                 </label>
                 <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
                   Price (₹)
-                  <TextInput inputMode="decimal" value={p.price} onChange={(e) => updateProduct(i, { price: e.target.value })} aria-invalid={Boolean(errors[`products.${i}.price`])} />
+                  <TextInput inputMode="decimal" maxLength={9} value={p.price} onChange={(e) => updateProduct(i, { price: e.target.value })} aria-invalid={Boolean(errors[`products.${i}.price`])} />
                 </label>
                 <div className="flex h-12 items-center">
                   <Toggle checked={p.inStock} onChange={(inStock) => updateProduct(i, { inStock })} label={p.inStock ? "In stock" : "Out of stock"} />
@@ -99,7 +99,7 @@ export function OptionalDetails({
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-5 rounded-card border bg-surface p-4 md:p-6">
+      <section className="field-theme flex flex-col gap-5 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
         <h3 className="font-heading text-lg font-semibold text-ink">More hours</h3>
         <div className="flex flex-col gap-3">
           <p className="text-[15px] font-semibold text-ink">Second shift</p>
@@ -157,7 +157,7 @@ export function OptionalDetails({
         </div>
       </section>
 
-      <section className="flex flex-col gap-5 rounded-card border bg-surface p-4 md:p-6">
+      <section className="field-theme flex flex-col gap-5 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
         <h3 className="font-heading text-lg font-semibold text-ink">Extra document</h3>
         <Field label="Business proof">
           {({ id, describedBy }) => (
