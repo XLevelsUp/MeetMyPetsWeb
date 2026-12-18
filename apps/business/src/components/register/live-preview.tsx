@@ -1,7 +1,7 @@
 "use client";
 
-import { Clock, Eye, MapPin, MessageCircle, Phone, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Clock, MapPin, MessageCircle, Phone, X } from "lucide-react";
+import { useEffect, useMemo } from "react";
 
 import { DefaultCover } from "@/components/default-cover";
 import { site } from "@/config/business";
@@ -124,22 +124,20 @@ function MiniSite({ f, files }: { f: FormOne; files: FormFiles }) {
   );
 }
 
-// Desktop: a sticky preview beside the form. Phones: a button that opens it as a sheet.
-export function LivePreview({ f, files }: { f: FormOne; files: FormFiles }) {
-  const [open, setOpen] = useState(false);
-
+// Desktop: a sticky preview beside the form. Phones and tablets: a sheet, opened from the form's bottom bar.
+export function LivePreview({ f, files, open, onClose }: { f: FormOne; files: FormFiles; open: boolean; onClose: () => void }) {
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
-  }, [open]);
+  }, [open, onClose]);
 
   return (
     <>
       <aside aria-label="Live preview of your website" className="hidden lg:block">
         <div className="sticky top-24 flex flex-col gap-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
+          <p className="flex items-center gap-1.5 self-start rounded-full bg-white px-3 py-1 text-sm font-semibold text-ink shadow-sm">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
               <span className="relative inline-flex size-2 rounded-full bg-success" />
@@ -151,21 +149,12 @@ export function LivePreview({ f, files }: { f: FormOne; files: FormFiles }) {
         </div>
       </aside>
 
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-semibold text-canvas shadow-lg active:scale-95 lg:hidden"
-      >
-        <Eye className="size-5" aria-hidden="true" />
-        Preview
-      </button>
-
       {open ? (
-        <div role="dialog" aria-modal="true" aria-label="Preview of your website" className="fixed inset-0 z-40 flex items-end bg-black/50 lg:hidden" onClick={() => setOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-label="Preview of your website" className="fixed inset-0 z-40 flex items-end bg-black/50 lg:hidden" onClick={onClose}>
           <div className="max-h-[85svh] w-full overflow-y-auto rounded-t-sheet bg-canvas p-4 motion-safe:animate-[step-in_200ms_ease-out]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <p className="font-heading text-lg font-semibold text-ink">Your website so far</p>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close preview" className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-subtle">
+              <button type="button" onClick={onClose} aria-label="Close preview" className="flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-subtle">
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
