@@ -7,6 +7,8 @@ import { BusinessLogo } from "@/components/businesses/business-logo";
 import { CategoryChart } from "@/components/dashboard/category-chart";
 import { ChartSkeleton, MetricGridSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { LocationCard } from "@/components/dashboard/location-section";
+import { MetricCard } from "@/components/dashboard/metric-card";
+import { RangeFilter } from "@/components/dashboard/range-filter";
 import { TimeseriesChart } from "@/components/dashboard/timeseries-chart";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { WaitingBadge } from "@/components/shared/waiting-badge";
@@ -14,63 +16,38 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { copy } from "@/config/admin";
 import { useBusinessDashboard } from "@/hooks/use-business-dashboard";
-import type { BusinessDashboardData } from "@/lib/business-dashboard-contract";
+import { useUrlSyncedQuery } from "@/hooks/use-url-query";
+import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
+import { comparisonLabel, resolveRange } from "@/lib/analytics-constants";
+import { DEFAULT_ANALYTICS_RANGE_QUERY, type AnalyticsRangeQuery } from "@/lib/api-contract";
+import type { BusinessDashboardData, BusinessMetricKey } from "@/lib/business-dashboard-contract";
 import { cn } from "@/lib/utils";
 
 const text = copy.dashboard.business;
 const fmt = (n: number) => n.toLocaleString("en-IN");
 const pct = (n: number, of: number) => (of === 0 ? 0 : Math.round((n / of) * 100));
 
-type CountKey = keyof BusinessDashboardData["counts"];
-type Tile = { key: Exclude<CountKey, "overdue">; href: string; icon: LucideIcon };
+type Card = { key: BusinessMetricKey; href: string; icon: LucideIcon; scope: "new" | "now" };
 
-// Each count opens the list behind it; styled like the Pet app's metric cards.
-const TILES: Tile[] = [
-  { key: "total", href: "/businesses", icon: Store },
-  { key: "verified", href: "/businesses?status=verified", icon: BadgeCheck },
-  { key: "underReview", href: "/business-verifications", icon: Clock },
-  { key: "changeRequests", href: "/business-verifications?status=change_requests", icon: FileDiff },
-  { key: "changesNeeded", href: "/business-verifications?status=changes_needed", icon: FilePen },
-  { key: "suspended", href: "/businesses?status=suspended", icon: CirclePause },
+// Same cards as the Pet app's: "new" ones count the period with the all-time total under it, "now" ones the live queue. Each opens the list behind it.
+const CARDS: Card[] = [
+  { key: "total", href: "/businesses", icon: Store, scope: "new" },
+  { key: "verified", href: "/businesses?status=verified", icon: BadgeCheck, scope: "new" },
+  { key: "underReview", href: "/business-verifications", icon: Clock, scope: "now" },
+  { key: "overdue", href: "/business-verifications?status=under_review", icon: AlarmClock, scope: "now" },
+  { key: "changeRequests", href: "/business-verifications?status=change_requests", icon: FileDiff, scope: "now" },
+  { key: "changesNeeded", href: "/business-verifications?status=changes_needed", icon: FilePen, scope: "now" },
+  { key: "suspended", href: "/businesses?status=suspended", icon: CirclePause, scope: "now" },
 ];
 
-function CountTiles({ counts }: { counts: BusinessDashboardData["counts"] }) {
+function Cards({ metrics, comparison, allTime }: { metrics: BusinessDashboardData["metrics"]; comparison: string; allTime: boolean }) {
   return (
-    <div className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      {TILES.map(({ key, href, icon: Icon }) => {
-        const hint =
-          key === "underReview"
-            ? counts.overdue > 0
-              ? text.countHints.underReview.replace("{n}", fmt(counts.overdue))
-              : text.countHints.underReviewNone
-            : text.countHints[key];
-        return (
-          <Link
-            key={key}
-            href={href}
-            className="group rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <Card className="h-full py-3 transition-shadow group-hover:shadow-md">
-              <CardContent className="flex flex-1 flex-col gap-1 px-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm leading-snug text-muted-foreground">{text.counts[key]}</span>
-                  <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                </div>
-                <span className="font-heading text-2xl font-semibold tabular-nums">{fmt(counts[key])}</span>
-                <span
-                  className={cn(
-                    "flex items-center gap-1 text-[11px] leading-none",
-                    key === "underReview" && counts.overdue > 0 ? "font-medium text-rejected-fg" : "text-muted-foreground",
-                  )}
-                >
-                  {key === "underReview" && counts.overdue > 0 ? <AlarmClock aria-hidden className="size-3" /> : null}
-                  {hint}
-                </span>
-              </CardContent>
-            </Card>
-          </Link>
-        );
-      })}
+    <div className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+      {CARDS.map(({ key, href, icon, scope }) => (
+        <Link key={key} href={href} className="h-full rounded-xl transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring">
+          <MetricCard label={text.counts[key]} metric={metrics[key]} icon={icon} comparison={comparison} scope={allTime ? "allTime" : scope} />
+        </Link>
+      ))}
     </div>
   );
 }
@@ -174,12 +151,19 @@ function ReviewTime({ time }: { time: BusinessDashboardData["reviewTime"] }) {
   );
 }
 
-export function BusinessDashboard() {
-  const dashboard = useBusinessDashboard();
+export function BusinessDashboard({ initialRange }: { initialRange: AnalyticsRangeQuery }) {
+  // The same period as the Pet app's tab, kept in the URL with ?view=business so a reload or a shared link keeps both.
+  const [range, setRange] = useUrlSyncedQuery(initialRange, DEFAULT_ANALYTICS_RANGE_QUERY, { active: true, extraParams: { view: "business" } });
+  const tz = useViewerTimeZone();
+  const dashboard = useBusinessDashboard(range, tz);
+  const resolved = resolveRange(range.preset, range.from, range.to, new Date(), tz ?? undefined);
+  const comparison = comparisonLabel(resolved);
+  const filter = <RangeFilter range={range} onChange={(next) => setRange(() => next)} dataStartsAt={dashboard.data?.available ? dashboard.data.trend.dataStartsAt : null} timeZone={tz} />;
 
   if (dashboard.isPending) {
     return (
       <div className="flex flex-col gap-3">
+        {filter}
         <MetricGridSkeleton />
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <ChartSkeleton />
@@ -188,15 +172,24 @@ export function BusinessDashboard() {
       </div>
     );
   }
-  if (dashboard.isError) return <QueryErrorCard message={dashboard.error.message} onRetry={() => dashboard.refetch()} />;
+  if (dashboard.isError) {
+    return (
+      <div className="flex flex-col gap-3">
+        {filter}
+        <QueryErrorCard message={dashboard.error.message} onRetry={() => dashboard.refetch()} />
+      </div>
+    );
+  }
   if (!dashboard.data.available) {
     return <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{dashboard.data.message}</p>;
   }
 
   const d = dashboard.data;
   return (
-    <div className={cn("flex flex-col gap-3 transition-opacity", dashboard.isFetching && "opacity-80")} aria-busy={dashboard.isFetching}>
-      <CountTiles counts={d.counts} />
+    <div className="flex flex-col gap-3">
+      {filter}
+      <div className={cn("flex flex-col gap-3 transition-opacity", dashboard.isFetching && "opacity-80")} aria-busy={dashboard.isFetching}>
+      <Cards metrics={d.metrics} comparison={comparison} allTime={Boolean(resolved.allTime)} />
 
       {/* Never a lone card on a row: the queue spans the full width until three fit side by side. */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -213,10 +206,10 @@ export function BusinessDashboard() {
           chartId="business-weekly"
           title={text.weekly.title}
           description={text.weekly.description}
-          bucket="week"
+          bucket={d.trend.bucket}
           series={[
-            { key: "registered", label: text.weekly.registered, data: d.weekly.registered, color: "var(--chart-1)" },
-            { key: "verified", label: text.weekly.verified, data: d.weekly.verified, color: "var(--chart-2)" },
+            { key: "registered", label: text.weekly.registered, data: d.trend.registered, color: "var(--chart-1)" },
+            { key: "verified", label: text.weekly.verified, data: d.trend.verified, color: "var(--chart-2)" },
           ]}
           defaultType="bar"
           isFetching={dashboard.isFetching}
@@ -225,6 +218,7 @@ export function BusinessDashboard() {
       </div>
 
       <LocationCard data={d.location} text={text.location} showSources={false} />
+      </div>
     </div>
   );
 }

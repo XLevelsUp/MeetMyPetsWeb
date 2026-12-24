@@ -40,7 +40,7 @@ export function DashboardTabs({ initialView, initialRange }: { initialView: Dash
         <MetricGrid initialRange={initialRange} />
       </TabsContent>
       <TabsContent value="business">
-        <BusinessDashboard />
+        <BusinessDashboard initialRange={initialRange} />
       </TabsContent>
     </Tabs>
   );

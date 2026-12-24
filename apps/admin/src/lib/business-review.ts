@@ -3,8 +3,12 @@ import "server-only";
 import type {
   BusinessReview,
   ChangeRequest,
+  ChangeEmailRequest,
+  CloseBusinessRequest,
+  PublicOwnerNameRequest,
   ChangeRequestDecision,
   DocumentDecisionRequest,
+  NameChangesResponse,
   Duplicate,
   ReviewCounts,
   ReviewDecisionRequest,
@@ -25,7 +29,7 @@ type Row = Record<string, unknown>;
 const UNCONFIGURED = { ok: false, reason: "unconfigured", message: "Supabase env vars are not set." } as const;
 const REVIEWABLE = ["under_review", "changes_needed", "verified", "suspended"];
 const DAY_MS = 86_400_000;
-// Matches no row: PostgREST needs at least one value inside in.().
+// Matches no row: used when no category needs a licence, so the licence filter shows nothing.
 const NO_ID = "00000000-0000-0000-0000-000000000000";
 
 export type ReviewActionResult =
@@ -77,35 +81,32 @@ async function reviewCounts(): Promise<ReviewCounts> {
   return { underReview, changeRequests, overdue, changesNeeded, verified, suspended };
 }
 
-// Business ids allowed by the id-based filters, or null when none of them is on.
-async function idFilter(query: ReviewQueueQuery): Promise<string[] | null> {
-  const sets: Set<string>[] = [];
-  if (query.status === "change_requests") {
-    const pending = await rows(biz().from("change_requests").select("business_id").eq("status", "pending"));
-    sets.push(new Set(pending.map((r) => String(r.business_id))));
-  }
-  if (query.licence === "needed") {
-    const licensed = await rows(biz().from("categories").select("id").not("licence_hint", "is", null));
-    const linked = licensed.length
-      ? await rows(biz().from("business_categories").select("business_id").in("category_id", licensed.map((c) => String(c.id))))
-      : [];
-    sets.push(new Set(linked.map((r) => String(r.business_id))));
-  }
-  if (sets.length === 0) return null;
-  const [first, ...rest] = sets;
-  return [...first].filter((id) => rest.every((s) => s.has(id)));
-}
-
 export async function listReviewQueue(query: ReviewQueueQuery): Promise<BusinessResult<ReviewQueueResponse>> {
   if (!isSupabaseConfigured()) return UNCONFIGURED;
   const { page, pageSize, q, status, dir, categoryId, state } = query;
   const offset = (page - 1) * pageSize;
+  const withRequests = status === "change_requests";
+  // Name changes are a separate list; a stray queue request for them falls back to the waiting queue.
+  const listStatus = status === "name_changes" ? "under_review" : status;
+  const needsLicence = query.licence === "needed";
 
   try {
-    let request = biz().from("businesses").select("*", { count: "exact" }).is("deleted_at", null);
-    request = status === "all" || status === "change_requests" ? request.in("status", REVIEWABLE) : request.eq("status", status);
-    const ids = await idFilter(query);
-    if (ids) request = request.in("id", ids.length ? ids : [NO_ID]);
+    // Inner joins filter inside the database, so the request stays short however many businesses match.
+    const licensedIds = needsLicence
+      ? (await rows(biz().from("categories").select("id").not("licence_hint", "is", null))).map((c) => String(c.id))
+      : [];
+    const columns = [
+      "*",
+      withRequests ? "change_requests!inner(status)" : null,
+      needsLicence ? "business_categories!inner(category_id)" : null,
+    ].filter(Boolean).join(",");
+
+    let request = biz().from("businesses").select(columns, { count: "exact" }).is("deleted_at", null);
+    request = listStatus === "all" || withRequests ? request.in("status", REVIEWABLE) : request.eq("status", listStatus);
+    if (withRequests) request = request.eq("change_requests.status", "pending");
+    if (needsLicence) {
+      request = licensedIds.length ? request.in("business_categories.category_id", licensedIds) : request.eq("id", NO_ID);
+    }
     if (categoryId !== "all") request = request.eq("primary_category_id", categoryId);
     if (state) request = request.eq("state", state);
     if (q) {
@@ -122,7 +123,7 @@ export async function listReviewQueue(query: ReviewQueueQuery): Promise<Business
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) throw new QueryError(error);
-    const list = (data ?? []) as Row[];
+    const list = (data ?? []) as unknown as Row[];
     const listIds = list.map((b) => String(b.id));
     const none = Promise.resolve([] as Row[]);
 
@@ -261,7 +262,7 @@ export async function getBusinessReview(id: string): Promise<BusinessResult<Busi
     const b = data as Row;
     const ownerId = str(b.owner_account_id);
 
-    const [categoryRows, chosen, docs, verification, owner, history, requests] = await Promise.all([
+    const [categoryRows, chosen, docs, verification, owner, history, requests, publicNames] = await Promise.all([
       rows(biz().from("categories").select("*")),
       rows(biz().from("business_categories").select("category_id").eq("business_id", id)),
       rows(biz().from("documents").select("*").eq("business_id", id).order("created_at", { ascending: false })),
@@ -269,6 +270,7 @@ export async function getBusinessReview(id: string): Promise<BusinessResult<Busi
       ownerAccount(ownerId),
       optional(biz().from("review_log").select("*").eq("business_id", id).order("created_at", { ascending: false }).limit(50), "review_log"),
       optional(biz().from("change_requests").select("*").eq("business_id", id).eq("status", "pending").order("created_at", { ascending: false }).limit(1), "change_requests"),
+      optional(biz().from("owner_public_names").select("owner_name, set_at").eq("business_id", id).limit(1), "owner_public_names"),
     ]);
 
     const categoryById = new Map(categoryRows.map((c) => [String(c.id), c]));
@@ -316,6 +318,8 @@ export async function getBusinessReview(id: string): Promise<BusinessResult<Busi
         ownerAccountId: ownerId,
         ownerEmail: owner.email,
         ownerNameLocked: Boolean(str(v.owner_name_enc)),
+        publicOwnerName: str(publicNames[0]?.owner_name),
+        publicOwnerNameSetAt: str(publicNames[0]?.set_at),
         gstNumber,
         noGst: v.no_gst === true,
         gstCheckStatus: str(v.gst_check_status),
@@ -347,7 +351,11 @@ function rpcFailure(error: { code?: string; message?: string }): ReviewActionRes
   if (error.code === "42501") return { ok: false, reason: "forbidden", message: "You aren't allowed to do this. Only super admins and moderators can review businesses." };
   if (error.code === "P0002") return { ok: false, reason: "not_found", message: "That business, document or change request no longer exists." };
   if (/is not allowed|not pending|already/i.test(message)) return { ok: false, reason: "conflict", message: "This has changed since you opened it. Reload and try again." };
-  if (/reason is required/i.test(message)) return { ok: false, reason: "invalid", message: "Please write a reason first." };
+  if (/nothing_to_change/i.test(message)) return { ok: false, reason: "invalid", message: "That's already the name shown. Nothing was changed." };
+  if (/already closed/i.test(message)) return { ok: false, reason: "conflict", message: "This business is already closed." };
+  if (/invalid_email/i.test(message)) return { ok: false, reason: "invalid", message: "That email address isn't valid. Check it and try again." };
+  if (error.code === "23505") return { ok: false, reason: "conflict", message: "Another business already uses this email." };
+  if (/reason is required|reason_required/i.test(message)) return { ok: false, reason: "invalid", message: "Please write a reason first." };
   if (error.code === "22023") return { ok: false, reason: "failed", message: "Your sign-in couldn't be confirmed. Sign out and in again." };
   console.error("Business review RPC failed:", error);
   return { ok: false, reason: "failed", message: "Something went wrong and nothing was changed. Please try again." };
@@ -385,6 +393,82 @@ export async function decideChangeRequest(actorId: string, requestId: string, in
   if (!isSupabaseConfigured()) return UNCONFIGURED;
   if (!UUID_RE.test(requestId)) return { ok: false, reason: "not_found", message: "No change request with that id." };
   const { error } = await biz().rpc("review_change_request", {
+    p_request_id: requestId,
+    p_accept: input.accept,
+    p_reason: input.accept ? null : input.reason.trim(),
+    p_actor_id: actorId,
+  });
+  return error ? rpcFailure(error) : { ok: true };
+}
+
+// Staff change a business email; the backend marks it verified, cancels old codes and writes the review log and audit.
+export async function changeBusinessEmail(actorId: string, businessId: string, input: ChangeEmailRequest): Promise<ReviewActionResult> {
+  if (!isSupabaseConfigured()) return UNCONFIGURED;
+  if (!UUID_RE.test(businessId)) return { ok: false, reason: "not_found", message: "No business with that id." };
+  const { error } = await biz().rpc("set_business_email", {
+    p_business_id: businessId,
+    p_email: input.email,
+    p_reason: input.reason.trim(),
+    p_actor_id: actorId,
+  });
+  return error ? rpcFailure(error) : { ok: true };
+}
+
+// Closing hides the business for good (the backend sets deleted_at); there is no reopen. The owner is told.
+export async function closeBusiness(actorId: string, businessId: string, input: CloseBusinessRequest): Promise<ReviewActionResult> {
+  if (!isSupabaseConfigured()) return UNCONFIGURED;
+  if (!UUID_RE.test(businessId)) return { ok: false, reason: "not_found", message: "No business with that id." };
+  const { error } = await biz().rpc("close_business", { p_business_id: businessId, p_reason: input.reason.trim(), p_actor_id: actorId });
+  return error ? rpcFailure(error) : { ok: true };
+}
+
+// The public owner name on the verified card, set through the staff edit RPC (audited, reason required).
+export async function setPublicOwnerName(actorId: string, businessId: string, input: PublicOwnerNameRequest): Promise<ReviewActionResult> {
+  if (!isSupabaseConfigured()) return UNCONFIGURED;
+  if (!UUID_RE.test(businessId)) return { ok: false, reason: "not_found", message: "No business with that id." };
+  const { error } = await biz().rpc("staff_update_business", {
+    p_business_id: businessId,
+    p_changes: { owner_public_name: input.name.trim().replace(/\s+/g, " ") },
+    p_reason: input.reason.trim(),
+    p_actor_id: actorId,
+  });
+  return error ? rpcFailure(error) : { ok: true };
+}
+
+// Owners' new display names waiting for staff, oldest first, with the businesses each owner runs.
+export async function listNameChanges(): Promise<BusinessResult<NameChangesResponse>> {
+  if (!isSupabaseConfigured()) return UNCONFIGURED;
+  try {
+    const requests = await rows(
+      biz().from("display_name_requests").select("id, account_id, old_name, new_name, created_at").eq("status", "pending").order("created_at", { ascending: true }).limit(200),
+    );
+    const accountIds = [...new Set(requests.map((r) => String(r.account_id)))];
+    const owned = accountIds.length
+      ? await rows(biz().from("businesses").select("id, business_name, owner_account_id").in("owner_account_id", accountIds).is("deleted_at", null))
+      : [];
+    return {
+      ok: true,
+      data: {
+        items: requests.map((r) => ({
+          id: String(r.id),
+          accountId: String(r.account_id),
+          oldName: str(r.old_name),
+          newName: String(r.new_name ?? ""),
+          createdAt: str(r.created_at),
+          businesses: owned.filter((b) => String(b.owner_account_id) === String(r.account_id)).map((b) => ({ id: String(b.id), name: str(b.business_name) })),
+        })),
+      },
+    };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// Approving shows the new name in the app; rejecting keeps the old one. The backend audits it and tells the owner.
+export async function decideNameChange(actorId: string, requestId: string, input: ChangeRequestDecision): Promise<ReviewActionResult> {
+  if (!isSupabaseConfigured()) return UNCONFIGURED;
+  if (!UUID_RE.test(requestId)) return { ok: false, reason: "not_found", message: "No name change with that id." };
+  const { error } = await biz().rpc("review_display_name", {
     p_request_id: requestId,
     p_accept: input.accept,
     p_reason: input.accept ? null : input.reason.trim(),

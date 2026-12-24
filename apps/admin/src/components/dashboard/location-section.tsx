@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useId, useMemo, useState } from "react";
 
@@ -44,36 +44,112 @@ const LocationMap = dynamic(() => import("@/components/dashboard/location-map"),
 const fmt = (n: number) => n.toLocaleString("en-IN");
 const pct = (n: number, of: number) => (of === 0 ? 0 : Math.round((n / of) * 100));
 
-type Row = { key: string; label: string; hint?: string | null; count: number };
+type Detail = { label: string; count: number };
+type Row = { key: string; label: string; hint?: string | null; count: number; details?: Detail[]; detailsLabel?: string };
 
-function RankedList({ title, rows, total }: { title: string; rows: Row[]; total: number }) {
+// Many districts share their main city's name, so both say which they are: "Coimbatore district" holds "Coimbatore city".
+const districtLabel = (district: string) => `${district} district`;
+const cityLabel = (city: string, district: string) => (city.toLowerCase() === district.toLowerCase() ? `${city} city` : city);
+
+// A district's listed cities plus one remainder line, so the parts always add up to the district.
+function districtDetails(
+  row: { district: string; count: number; cities?: { city: string; count: number }[] },
+  otherLabel: string,
+): Detail[] | undefined {
+  if (!row.cities) return undefined;
+  const listed = row.cities.map((c) => ({ label: cityLabel(c.city, row.district), count: c.count }));
+  const rest = row.count - listed.reduce((sum, c) => sum + c.count, 0);
+  return rest > 0 ? [...listed, { label: otherLabel, count: rest }] : listed;
+}
+
+function RowLine({ row, total, max }: { row: Row; total: number; max: number }) {
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="min-w-0 truncate">
+          {row.label}
+          {row.hint ? <span className="text-muted-foreground"> · {row.hint}</span> : null}
+        </span>
+        <span className="shrink-0 tabular-nums text-muted-foreground">
+          {fmt(row.count)} <span className="text-xs">({pct(row.count, total)}%)</span>
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max((row.count / max) * 100, 2)}%` }} />
+      </div>
+    </>
+  );
+}
+
+function RankedList({
+  title,
+  note,
+  rows,
+  total,
+  detailsTitle,
+  openFirst = false,
+}: {
+  title: string;
+  note?: string;
+  rows: Row[];
+  total: number;
+  detailsTitle?: string;
+  openFirst?: boolean;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.count));
+  const [open, setOpen] = useState<string | null>(openFirst ? (rows[0]?.key ?? null) : null);
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-sm font-medium">{title}</h3>
+      <div>
+        <h3 className="text-sm font-medium">{title}</h3>
+        {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+      </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{copy.dashboard.noData}</p>
       ) : (
         <ol className="flex flex-col gap-2">
-          {rows.map((row) => (
-            <li key={row.key} className="flex flex-col gap-1">
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate">
-                  {row.label}
-                  {row.hint ? <span className="text-muted-foreground"> · {row.hint}</span> : null}
-                </span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {fmt(row.count)} <span className="text-xs">({pct(row.count, total)}%)</span>
-                </span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-brand"
-                  style={{ width: `${Math.max((row.count / max) * 100, 2)}%` }}
-                />
-              </div>
-            </li>
-          ))}
+          {rows.map((row) => {
+            const expandable = Boolean(row.details?.length);
+            const expanded = expandable && open === row.key;
+            return (
+              <li key={row.key} className="flex flex-col gap-1">
+                {expandable ? (
+                  <button
+                    type="button"
+                    onClick={() => setOpen(expanded ? null : row.key)}
+                    aria-expanded={expanded}
+                    aria-label={row.detailsLabel}
+                    className="-mx-1.5 flex cursor-pointer flex-col gap-1 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <span className="flex items-center gap-1">
+                      <ChevronRight
+                        className={`size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
+                        aria-hidden
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <RowLine row={row} total={total} max={max} />
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <RowLine row={row} total={total} max={max} />
+                )}
+                {expanded ? (
+                  <div className="ml-5 rounded-md border-l-2 border-brand/40 bg-muted/40 py-2 pr-2 pl-3">
+                    {detailsTitle ? <p className="mb-1 text-xs font-medium text-muted-foreground">{detailsTitle}</p> : null}
+                    <ul className="flex flex-col gap-1">
+                      {row.details!.map((d) => (
+                        <li key={d.label} className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="min-w-0 truncate">{d.label}</span>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">{fmt(d.count)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>
@@ -168,6 +244,18 @@ export function LocationCard({ data, text, showSources = true }: { data: Locatio
 
   const inState = stateCount.get(state) ?? 0;
   const districts = data.byDistrict.filter((r) => r.state === state);
+  const hasTowns = districts.some((r) => r.cities !== undefined);
+  // Map tooltip lines per district: the same breakdown the list opens to.
+  const districtLines = useMemo(() => {
+    const lines = new Map<string, string[]>();
+    for (const row of data.byDistrict) {
+      const details = districtDetails(row, t.otherPlaces);
+      if (row.state === state && details?.length) {
+        lines.set(row.district, [t.districtCities, ...details.map((d) => `  ${d.label}  ${fmt(d.count)}`)]);
+      }
+    }
+    return lines;
+  }, [data.byDistrict, state, t.otherPlaces, t.districtCities]);
   const unplacedInState = Math.max(0, inState - districts.reduce((sum, r) => sum + r.count, 0));
   const citiesInState = data.byCity.filter((r) => r.state === state);
 
@@ -245,6 +333,7 @@ export function LocationCard({ data, text, showSources = true }: { data: Locatio
                     state={state}
                     byState={data.byState}
                     byDistrict={data.byDistrict}
+                    districtLines={districtLines}
                     onSelectState={openState}
                     onError={onMapError}
                     labels={t}
@@ -266,6 +355,7 @@ export function LocationCard({ data, text, showSources = true }: { data: Locatio
                 />
                 <RankedList
                   title={t.topCities}
+                  note={t.topCitiesNote}
                   total={data.totalAccounts}
                   rows={data.byCity.slice(0, MAX_LISTED).map((row) => ({
                     key: `${row.city}|${row.state ?? ""}`,
@@ -288,30 +378,27 @@ export function LocationCard({ data, text, showSources = true }: { data: Locatio
                   </p>
                 </div>
                 {inState > 0 ? (
-                  <div className="grid grid-cols-1 content-start gap-5 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2 xl:gap-8">
-                    {/* Shares here are of the state's users, which is what a state view is for. */}
+                  <div className="max-w-2xl">
+                    {/* Shares here are of the state's users, which is what a state view is for. Keyed by state so each opens on its busiest district. */}
                     <RankedList
+                      key={state}
+                      openFirst
                       title={t.topDistricts}
+                      note={hasTowns ? t.topDistrictsNote : undefined}
+                      detailsTitle={t.districtCities}
                       total={inState}
                       rows={[
                         ...districts.slice(0, MAX_LISTED).map((row) => ({
                           key: row.district,
-                          label: row.district,
+                          label: districtLabel(row.district),
                           count: row.count,
+                          details: districtDetails(row, t.otherPlaces),
+                          detailsLabel: t.showCities.replace("{district}", row.district),
                         })),
                         ...(unplacedInState > 0
                           ? [{ key: "_unplaced", label: t.noDistrict, count: unplacedInState }]
                           : []),
                       ]}
-                    />
-                    <RankedList
-                      title={t.topCities}
-                      total={inState}
-                      rows={citiesInState.slice(0, MAX_LISTED).map((row) => ({
-                        key: row.city,
-                        label: row.city,
-                        count: row.count,
-                      }))}
                     />
                   </div>
                 ) : null}
@@ -399,7 +486,7 @@ export function LocationCard({ data, text, showSources = true }: { data: Locatio
                     rows={[
                       ...districts.map((r) => ({
                         key: r.district,
-                        cells: [r.district, fmt(r.count), `${pct(r.count, inState)}%`] as [string, string, string],
+                        cells: [districtLabel(r.district), fmt(r.count), `${pct(r.count, inState)}%`] as [string, string, string],
                       })),
                       ...(unplacedInState > 0
                         ? [{

@@ -14,6 +14,7 @@ export type LocationProfileRow = {
 };
 
 export const TOP_CITY_LIMIT = 10;
+export const DISTRICT_CITY_LIMIT = 3;
 
 type Placement =
   | { kind: "state"; state: string; via: "coordinates"; longitude: number; latitude: number }
@@ -61,7 +62,7 @@ export async function buildLocationBreakdown(
   const live = accounts.filter((a) => a.deleted_at === null);
 
   const states = new Map<string, number>();
-  const districts = new Map<string, { state: string; district: string; count: number }>();
+  const districts = new Map<string, { state: string; district: string; count: number; towns: Map<string, number> }>();
   const cities = new Map<string, { city: string; state: string | null; count: number }>();
   let located = 0;
   let outsideIndia = 0;
@@ -72,6 +73,7 @@ export async function buildLocationBreakdown(
   for (const account of live) {
     const profile = profileByAccount.get(account.id);
     const where = place(profile);
+    const city = where.kind === "outside" ? null : normalizeCity(profile?.city);
 
     if (where.kind === "state") {
       located++;
@@ -80,8 +82,9 @@ export async function buildLocationBreakdown(
         const district = await districtAt(where.state, where.longitude, where.latitude);
         if (district) {
           const key = `${where.state}|${district}`;
-          const entry = districts.get(key) ?? { state: where.state, district, count: 0 };
+          const entry = districts.get(key) ?? { state: where.state, district, count: 0, towns: new Map() };
           entry.count++;
+          if (city) entry.towns.set(city, (entry.towns.get(city) ?? 0) + 1);
           districts.set(key, entry);
         }
       } else {
@@ -95,7 +98,6 @@ export async function buildLocationBreakdown(
     }
 
     // Cities are only grouped inside India, keyed by state so two same-named towns stay apart.
-    const city = where.kind === "outside" ? null : normalizeCity(profile?.city);
     if (city) {
       const state = where.kind === "state" ? where.state : null;
       const key = `${city}|${state ?? ""}`;
@@ -118,9 +120,15 @@ export async function buildLocationBreakdown(
     byState: [...states.entries()]
       .map(([state, count]) => ({ state, count }))
       .sort((a, b) => byCount(a, b) || a.state.localeCompare(b.state)),
-    byDistrict: [...districts.values()].sort(
-      (a, b) => byCount(a, b) || a.district.localeCompare(b.district),
-    ),
+    byDistrict: [...districts.values()]
+      .sort((a, b) => byCount(a, b) || a.district.localeCompare(b.district))
+      .map(({ towns, ...row }) => ({
+        ...row,
+        cities: [...towns.entries()]
+          .map(([name, count]) => ({ city: name, count }))
+          .sort((a, b) => byCount(a, b) || a.city.localeCompare(b.city))
+          .slice(0, DISTRICT_CITY_LIMIT),
+      })),
     byCity: [...cities.values()]
       .sort((a, b) => byCount(a, b) || a.city.localeCompare(b.city))
       .slice(0, TOP_CITY_LIMIT),
