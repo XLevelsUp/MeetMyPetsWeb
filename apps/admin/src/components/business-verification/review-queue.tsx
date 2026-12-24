@@ -1,8 +1,9 @@
 "use client";
 
-import { AlarmClock, Clock, FileDiff, FilePen, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { AlarmClock, ArrowUp, Clock, FileDiff, FilePen, RotateCcw, SlidersHorizontal, UserPen, type LucideIcon } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 
+import { NameChangeList } from "@/components/business-verification/name-change-list";
 import { ReviewPane } from "@/components/business-verification/review-pane";
 import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
@@ -18,7 +19,7 @@ import { formatWhen } from "@/components/verifications/verification-format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { copy } from "@/config/admin";
-import { useReviewQueue } from "@/hooks/use-business-review";
+import { useNameChanges, useReviewQueue } from "@/hooks/use-business-review";
 import { useBusinessFilterOptions } from "@/hooks/use-businesses";
 import { useUrlSyncedQuery } from "@/hooks/use-url-query";
 import {
@@ -34,12 +35,13 @@ import { cn } from "@/lib/utils";
 const text = copy.businessReview;
 const COLUMN_COUNT = 6;
 
-type Tile = { key: Exclude<keyof ReviewCounts, "overdue" | "verified" | "suspended">; filter: ReviewStatusFilter; icon: LucideIcon };
+type Tile = { key: Exclude<keyof ReviewCounts, "overdue" | "verified" | "suspended"> | "nameChanges"; filter: ReviewStatusFilter; icon: LucideIcon };
 
 // Only the review work; verified and suspended live in Business Directory. Each count filters the queue.
 const TILES: Tile[] = [
   { key: "underReview", filter: "under_review", icon: Clock },
   { key: "changeRequests", filter: "change_requests", icon: FileDiff },
+  { key: "nameChanges", filter: "name_changes", icon: UserPen },
   { key: "changesNeeded", filter: "changes_needed", icon: FilePen },
 ];
 
@@ -112,10 +114,29 @@ export function ReviewQueue({ initialQuery, from = null }: { initialQuery: Revie
   // `from` stays in the URL while filtering, so the page's Back button survives a reload.
   const [query, setQuery] = useUrlSyncedQuery(initialQuery, DEFAULT_REVIEW_QUEUE_QUERY, { active: true, extraParams: from ? { from } : undefined });
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const queue = useReviewQueue(query);
+  const showNames = query.status === "name_changes";
+  // The name list has its own data; the queue still loads (as the waiting queue) for the tile counts.
+  const queue = useReviewQueue(showNames ? { ...query, status: "under_review", page: 1 } : query);
+  const names = useNameChanges();
   const items = queue.data?.items ?? [];
   // Derived: the picked business if it is still listed, else the head of the queue (so a decided one advances).
   const selected = items.find((item) => item.id === pickedId) ?? items[0] ?? null;
+
+  const list = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLDivElement>(null);
+  const motion = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+  // The details open below the table, out of sight, so picking a business takes the reviewer there.
+  const pick = (id: string) => {
+    setPickedId(id);
+    details.current?.focus({ preventScroll: true });
+    details.current?.scrollIntoView({ block: "start", behavior: motion() });
+  };
+  const backToList = () => {
+    const row = list.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    row?.focus({ preventScroll: true });
+    (row ?? list.current)?.scrollIntoView({ block: "center", behavior: motion() });
+  };
 
   const apply = useCallback((next: Partial<ReviewQueueQuery>) => setQuery((prev) => ({ ...prev, ...next, page: 1 })), [setQuery]);
   const hasFilters =
@@ -126,7 +147,7 @@ export function ReviewQueue({ initialQuery, from = null }: { initialQuery: Revie
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {TILES.map(({ key, filter, icon: Icon }) => {
           const active = query.status === filter;
           const overdue = key === "underReview" ? (queue.data?.counts.overdue ?? 0) : 0;
@@ -145,7 +166,9 @@ export function ReviewQueue({ initialQuery, from = null }: { initialQuery: Revie
                 {text.counts[key]}
                 <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               </span>
-              <span className="font-heading text-2xl font-semibold tabular-nums">{queue.data ? queue.data.counts[key] : "–"}</span>
+              <span className="font-heading text-2xl font-semibold tabular-nums">
+                {key === "nameChanges" ? (names.data ? names.data.items.length : "–") : queue.data ? queue.data.counts[key] : "–"}
+              </span>
               {overdue > 0 ? (
                 <span className="flex items-center gap-1 text-[11px] font-medium leading-none text-rejected-fg">
                   <AlarmClock className="size-3" aria-hidden="true" />
@@ -157,131 +180,146 @@ export function ReviewQueue({ initialQuery, from = null }: { initialQuery: Revie
         })}
       </div>
 
-      <ListToolbar
-        initialSearch={query.q ?? ""}
-        onSearchChange={(q) => setQuery((prev) => ({ ...prev, q: q || undefined, page: 1 }))}
-        status={query.status}
-        onStatusChange={(status) => apply({ status: status as ReviewStatusFilter })}
-        statusOptions={REVIEW_STATUS_FILTERS}
-        statusLabels={text.statusOptions}
-        hasFilters={hasFilters}
-        onClear={() => setQuery((prev) => ({ ...DEFAULT_REVIEW_QUEUE_QUERY, pageSize: prev.pageSize }))}
-        searchPlaceholder={text.searchPlaceholder}
-      >
-        <QueueFilters query={query} onChange={apply} />
-      </ListToolbar>
-
-      {queue.isError ? (
-        <QueryErrorCard message={queue.error.message} onRetry={() => queue.refetch()} />
+      {showNames ? (
+        <NameChangeList />
       ) : (
         <>
-          <FetchingOverlay isFetching={queue.isFetching && !queue.isPending}>
-            <div className="overflow-clip rounded-lg border bg-card">
-              <Table stackOnMobile>
-                <TableHeader>
-                  <TableRow>
-                    <SortableHead
-                      column="submitted_at"
-                      label={text.columns.submitted}
-                      activeColumn="submitted_at"
-                      direction={query.dir}
-                      defaultDirection="asc"
-                      onSort={(_c, dir) => setQuery((prev) => ({ ...prev, dir, page: 1 }))}
-                    />
-                    <TableHead>{text.columns.business}</TableHead>
-                    <TableHead>{text.columns.category}</TableHead>
-                    <TableHead>{text.columns.city}</TableHead>
-                    <TableHead>{text.columns.documents}</TableHead>
-                    <TableHead>{text.columns.status}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {queue.isPending ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <TableRow key={i}>
-                        {Array.from({ length: COLUMN_COUNT }).map((__, c) => (
-                          <TableCell key={c}>
-                            <Skeleton className="h-5 w-full" />
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  ) : items.length === 0 ? (
+        <ListToolbar
+          initialSearch={query.q ?? ""}
+          onSearchChange={(q) => setQuery((prev) => ({ ...prev, q: q || undefined, page: 1 }))}
+          status={query.status}
+          onStatusChange={(status) => apply({ status: status as ReviewStatusFilter })}
+          statusOptions={REVIEW_STATUS_FILTERS}
+          statusLabels={text.statusOptions}
+          hasFilters={hasFilters}
+          onClear={() => setQuery((prev) => ({ ...DEFAULT_REVIEW_QUEUE_QUERY, pageSize: prev.pageSize }))}
+          searchPlaceholder={text.searchPlaceholder}
+        >
+          <QueueFilters query={query} onChange={apply} />
+        </ListToolbar>
+
+        {queue.isError ? (
+          <QueryErrorCard message={queue.error.message} onRetry={() => queue.refetch()} />
+        ) : (
+          <>
+            <FetchingOverlay isFetching={queue.isFetching && !queue.isPending}>
+              <div ref={list} className="overflow-clip rounded-lg border bg-card">
+                <Table stackOnMobile>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={COLUMN_COUNT} className="py-10 text-center text-muted-foreground">
-                        {hasFilters ? text.emptyFiltered : text.empty}
-                      </TableCell>
+                      <SortableHead
+                        column="submitted_at"
+                        label={text.columns.submitted}
+                        activeColumn="submitted_at"
+                        direction={query.dir}
+                        defaultDirection="asc"
+                        onSort={(_c, dir) => setQuery((prev) => ({ ...prev, dir, page: 1 }))}
+                      />
+                      <TableHead>{text.columns.business}</TableHead>
+                      <TableHead>{text.columns.category}</TableHead>
+                      <TableHead>{text.columns.city}</TableHead>
+                      <TableHead>{text.columns.documents}</TableHead>
+                      <TableHead>{text.columns.status}</TableHead>
                     </TableRow>
-                  ) : (
-                    items.map((item) => (
-                      <TableRow
-                        key={item.id}
-                        tabIndex={0}
-                        aria-selected={item.id === selected?.id}
-                        onClick={() => setPickedId(item.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            setPickedId(item.id);
-                          }
-                        }}
-                        className={cn("cursor-pointer", item.id === selected?.id ? "bg-muted" : "hover:bg-muted/50")}
-                      >
-                        <TableCell className="whitespace-nowrap text-muted-foreground">
-                          <span className="flex items-center gap-2">
-                            {formatWhen(item.submittedAt)}
-                            {item.status === "under_review" ? <WaitingBadge since={item.submittedAt} /> : null}
-                          </span>
+                  </TableHeader>
+                  <TableBody>
+                    {queue.isPending ? (
+                      Array.from({ length: 5 }).map((_, i) => (
+                        <TableRow key={i}>
+                          {Array.from({ length: COLUMN_COUNT }).map((__, c) => (
+                            <TableCell key={c}>
+                              <Skeleton className="h-5 w-full" />
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))
+                    ) : items.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={COLUMN_COUNT} className="py-10 text-center text-muted-foreground">
+                          {hasFilters ? text.emptyFiltered : text.empty}
                         </TableCell>
-                        <TableCell>
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            <BusinessLogo url={item.logoUrl} name={item.name} className="size-8" />
-                            <span className="flex min-w-0 flex-col gap-0.5">
-                              <span className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate font-medium">{item.name || copy.dashboard.noData}</span>
-                                {item.resubmitted ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                                    <RotateCcw className="size-3" aria-hidden="true" />
-                                    {text.badges.resubmitted}
-                                  </span>
-                                ) : null}
-                                {item.hasChangeRequest ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                                    <FileDiff className="size-3" aria-hidden="true" />
-                                    {text.badges.changeRequest}
-                                  </span>
-                                ) : null}
+                      </TableRow>
+                    ) : (
+                      items.map((item) => (
+                        <TableRow
+                          key={item.id}
+                          tabIndex={0}
+                          aria-selected={item.id === selected?.id}
+                          onClick={() => pick(item.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              pick(item.id);
+                            }
+                          }}
+                          className={cn("cursor-pointer", item.id === selected?.id ? "bg-muted" : "hover:bg-muted/50")}
+                        >
+                          <TableCell className="whitespace-nowrap text-muted-foreground">
+                            <span className="flex items-center gap-2">
+                              {formatWhen(item.submittedAt)}
+                              {item.status === "under_review" ? <WaitingBadge since={item.submittedAt} /> : null}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <BusinessLogo url={item.logoUrl} name={item.name} className="size-8" />
+                              <span className="flex min-w-0 flex-col gap-0.5">
+                                <span className="flex flex-wrap items-center gap-1.5">
+                                  <span className="truncate font-medium">{item.name || copy.dashboard.noData}</span>
+                                  {item.resubmitted ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                      <RotateCcw className="size-3" aria-hidden="true" />
+                                      {text.badges.resubmitted}
+                                    </span>
+                                  ) : null}
+                                  {item.hasChangeRequest ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                      <FileDiff className="size-3" aria-hidden="true" />
+                                      {text.badges.changeRequest}
+                                    </span>
+                                  ) : null}
+                                </span>
                               </span>
                             </span>
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{item.category || copy.dashboard.noData}</TableCell>
-                        <TableCell className="text-muted-foreground">{item.city || copy.dashboard.noData}</TableCell>
-                        <TableCell>
-                          <DocSummary docs={item.documents} />
-                        </TableCell>
-                        <TableCell>
-                          <BusinessStatusBadge status={item.status} closed={false} />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{item.category || copy.dashboard.noData}</TableCell>
+                          <TableCell className="text-muted-foreground">{item.city || copy.dashboard.noData}</TableCell>
+                          <TableCell>
+                            <DocSummary docs={item.documents} />
+                          </TableCell>
+                          <TableCell>
+                            <BusinessStatusBadge status={item.status} closed={false} />
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </FetchingOverlay>
+
+            {queue.data ? (
+              <Pagination
+                page={queue.data.page}
+                pageSize={queue.data.pageSize}
+                total={queue.data.total}
+                onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
+                onPageSizeChange={(pageSize) => setQuery((prev) => ({ ...prev, pageSize, page: 1 }))}
+              />
+            ) : null}
+
+            {/* At least a screen tall, so it can reach the top of the window even while the details are loading */}
+            <div ref={details} tabIndex={-1} role="region" aria-label={text.detailsLabel} className={cn("flex scroll-mt-18 flex-col gap-3 outline-none", selected && "min-h-[calc(100svh-4.5rem)]")}>
+              {selected ? (
+                <Button variant="outline" size="sm" className="w-fit gap-1.5" onClick={backToList}>
+                  <ArrowUp className="size-4" aria-hidden="true" />
+                  {text.backToList}
+                </Button>
+              ) : null}
+              <ReviewPane key={selected?.id ?? "none"} businessId={selected?.id ?? null} />
             </div>
-          </FetchingOverlay>
-
-          {queue.data ? (
-            <Pagination
-              page={queue.data.page}
-              pageSize={queue.data.pageSize}
-              total={queue.data.total}
-              onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-              onPageSizeChange={(pageSize) => setQuery((prev) => ({ ...prev, pageSize, page: 1 }))}
-            />
-          ) : null}
-
-          <ReviewPane key={selected?.id ?? "none"} businessId={selected?.id ?? null} />
+          </>
+        )}
         </>
       )}
     </div>

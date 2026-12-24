@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { ReasonHint } from "@/components/shared/reason-hint";
 import {
@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { copy } from "@/config/admin";
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 const text = copy.businessReview.dialogs;
 
 // Confirms one decision; stays open on failure to show the error. A reason is required unless `reasonOptional`.
+// `confirmPhrase` adds a "type this to confirm" box for actions that cannot be undone.
 export function ReasonDialog({
   open,
   onOpenChange,
@@ -32,7 +34,11 @@ export function ReasonDialog({
   variant,
   reasonOptional = false,
   defaultReason = "",
+  reasonLabel = text.reasonLabel,
   presets = [],
+  notice,
+  confirmPhrase,
+  confirmPhraseLabel,
   isPending,
   onConfirm,
 }: {
@@ -44,14 +50,24 @@ export function ReasonDialog({
   variant: "approve" | "reject" | "default";
   reasonOptional?: boolean;
   defaultReason?: string;
+  // The default says the owner sees the reason; pass another label where they do not.
+  reasonLabel?: string;
   presets?: readonly string[];
+  notice?: ReactNode;
+  confirmPhrase?: string;
+  confirmPhraseLabel?: string;
   isPending: boolean;
   onConfirm: (reason: string) => Promise<void>;
 }) {
   const [reason, setReason] = useState(defaultReason);
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const phraseId = useId();
   const check = reasonSchema.safeParse(reason);
-  const ready = reasonOptional || check.success;
+  // Spaces and capitals are forgiven; the words must match.
+  const norm = (v: string) => v.trim().replace(/\s+/g, " ").toLowerCase();
+  const phraseOk = !confirmPhrase || norm(typed) === norm(confirmPhrase);
+  const ready = (reasonOptional || check.success) && phraseOk;
   const lines = reason.split("\n").map((line) => line.trim());
 
   // Ticking adds the reason as its own line; unticking removes that line and keeps anything typed.
@@ -118,7 +134,7 @@ export function ReasonDialog({
             ) : null}
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="business-review-reason">{text.reasonLabel}</Label>
+              <Label htmlFor="business-review-reason">{reasonLabel}</Label>
               <Textarea
                 id="business-review-reason"
                 rows={3}
@@ -131,6 +147,15 @@ export function ReasonDialog({
             </div>
           </div>
         )}
+
+        {notice}
+
+        {confirmPhrase ? (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={phraseId}>{confirmPhraseLabel}</Label>
+            <Input id={phraseId} value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={confirmPhrase} autoComplete="off" spellCheck={false} />
+          </div>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-sm text-destructive">

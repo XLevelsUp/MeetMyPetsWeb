@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   "breed.update",
   "trust.restore",
   "trust.ban",
+  "business.trust_restore",
+  "business.trust_ban",
   "blog.create",
   "blog.update",
   "blog.publish",

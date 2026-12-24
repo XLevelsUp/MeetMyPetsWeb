@@ -40,6 +40,7 @@ type Point = { feature: StateFeature; value: number };
 export default function ChoroplethMap({
   features,
   counts,
+  details,
   label,
   onSelect,
   onError,
@@ -47,6 +48,8 @@ export default function ChoroplethMap({
   features: StateFeature[];
   /** Count per shape name; shapes absent from the map draw as "nobody here". */
   counts: ReadonlyMap<string, number>;
+  /** Extra tooltip lines per shape name; passed only when the shapes are districts. */
+  details?: ReadonlyMap<string, string[]>;
   /** Accessible description of what the map shows. */
   label: string;
   /** Called with a shape's name when it is clicked; omit to make the map non-interactive. */
@@ -118,11 +121,19 @@ export default function ChoroplethMap({
               displayColors: false,
               callbacks: {
                 // The choropleth leaves `item.label` undefined; the feature carries the name.
-                title: (items) => (items[0]?.raw as Point | undefined)?.feature.properties.name ?? "",
+                title: (items) => {
+                  const name = (items[0]?.raw as Point | undefined)?.feature.properties.name ?? "";
+                  return name && details ? `${name} district` : name;
+                },
                 label: (item) => {
                   const value = (item.raw as Point).value;
                   const n = Number.isNaN(value) ? 0 : value;
                   return `${n.toLocaleString("en-IN")} ${t.users}`;
+                },
+                afterBody: (items) => {
+                  const name = (items[0]?.raw as Point | undefined)?.feature.properties.name;
+                  const lines = name ? details?.get(name) : undefined;
+                  return lines ? ["", ...lines] : [];
                 },
                 footer: () => (interactive ? t.clickToOpen : ""),
               },
@@ -150,7 +161,7 @@ export default function ChoroplethMap({
     }
 
     return () => chart?.destroy();
-  }, [features, counts, label, interactive, resolvedTheme, onError]);
+  }, [features, counts, details, label, interactive, resolvedTheme, onError]);
 
   return <canvas ref={canvasRef} role="img" aria-label={label} />;
 }
