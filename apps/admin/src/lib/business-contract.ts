@@ -42,6 +42,8 @@ export const businessSummarySchema = z.object({
   createdAt: z.string().nullable(),
   // The registration step the owner still has to do (1-5); only meaningful for a draft.
   onboardingStep: z.number().nullable(),
+  // The backend's automatic score; staff only, never sent to the public site.
+  trustScore: z.number().nullable(),
 });
 export type BusinessSummary = z.infer<typeof businessSummarySchema>;
 
@@ -99,6 +101,7 @@ export const businessDetailSchema = businessSummarySchema.extend({
   establishedYear: z.number().nullable(),
   updatedAt: z.string().nullable(),
   closedAt: z.string().nullable(),
+  openingSchedule: z.string().nullable(),
   hours: z.array(hoursSchema),
   services: z.array(serviceSchema),
   productCategories: z.array(z.string()),

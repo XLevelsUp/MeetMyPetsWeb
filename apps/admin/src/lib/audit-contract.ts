@@ -23,6 +23,7 @@ export const AUDIT_TARGET_TYPES = [
   "blog_category",
   "fundraiser",
   "ai_decision",
+  "business",
   // Written by the backend's chat.team_admin_* functions.
   "team_message",
   // admin-decrypt on chat text.

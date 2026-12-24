@@ -90,11 +90,11 @@ export function ShopClaim() {
             autoComplete="organization"
             placeholder={h.sign}
             style={{ fontSize: signSize(typed || h.sign) }}
-            className="absolute inset-x-[2%] -inset-y-2 min-w-0 rounded-[0.4rem] bg-transparent text-center font-heading leading-none font-semibold text-[#0d1233] caret-[#4056f4] outline-none placeholder:text-[#7a8196] focus:bg-[#4056f4]/8"
+            className="absolute inset-x-[2%] -inset-y-2 min-w-0 rounded-[0.4rem] bg-transparent text-center font-heading leading-none font-semibold text-[#212738] caret-[#4056f4] outline-none placeholder:text-[#7a8196] focus:bg-[#4056f4]/8"
           />
         </div>
         {typed ? null : (
-          <span aria-hidden="true" className="tap-me pointer-events-none absolute top-[2%] left-[4%] flex items-center gap-1.5 rounded-full bg-zest px-3 py-1.5 text-sm font-bold text-[#0d1233] shadow-[0_10px_24px_-10px_rgb(10_16_60/0.7)] md:text-base">
+          <span aria-hidden="true" className="tap-me pointer-events-none absolute top-[2%] left-[4%] flex items-center gap-1.5 rounded-full bg-zest px-3 py-1.5 text-sm font-bold text-[#212738] shadow-[0_10px_24px_-10px_rgb(33_39_56/0.7)] md:text-base">
             <PencilLine className="size-4" />
             {h.tapSign}
           </span>
@@ -103,13 +103,13 @@ export function ShopClaim() {
         {open ? (
           <>
             <span key={`tag-${party}`} aria-hidden="true" className="open-tag pointer-events-none absolute top-[30.5%] left-[20%] flex origin-top flex-col items-center">
-              <span className="h-[1.1rem] w-0.5 bg-[#0d1233]" />
-              <span className="flex items-center gap-1 rounded-lg border-2 border-[#0d1233] bg-zest px-2 py-1 font-heading text-sm font-bold text-[#0d1233] md:text-lg">
+              <span className="h-[1.1rem] w-0.5 bg-[#212738]" />
+              <span className="flex items-center gap-1 rounded-lg border-2 border-[#212738] bg-zest px-2 py-1 font-heading text-sm font-bold text-[#212738] md:text-lg">
                 <Paw className="size-4 md:size-5" />
                 {h.openTag}
               </span>
             </span>
-            <span key={`say-${party}`} aria-hidden="true" className="chip pointer-events-none absolute top-[24%] right-[-2%] max-w-[46%] rounded-2xl rounded-bl-sm bg-white px-3 py-2 text-sm leading-snug font-bold text-[#0d1233] shadow-[0_14px_30px_-12px_rgb(10_16_60/0.6)] md:text-base">
+            <span key={`say-${party}`} aria-hidden="true" className="chip pointer-events-none absolute top-[24%] right-[-2%] max-w-[46%] rounded-2xl rounded-bl-sm bg-white px-3 py-2 text-sm leading-snug font-bold text-[#212738] shadow-[0_14px_30px_-12px_rgb(33_39_56/0.6)] md:text-base">
               {h.opened.replace("{name}", opened)}
             </span>
           </>
@@ -125,7 +125,7 @@ export function ShopClaim() {
         <button
           type="submit"
           data-magnet
-          className="group inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-zest px-8 text-lg font-bold text-[#0d1233] shadow-[0_20px_40px_-20px_rgb(10_16_60/0.8)] hover:bg-zest-soft"
+          className="group inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-zest px-8 text-lg font-bold text-[#212738] shadow-[0_20px_40px_-20px_rgb(33_39_56/0.8)] hover:bg-zest-soft"
         >
           {h.primaryCta}
           <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

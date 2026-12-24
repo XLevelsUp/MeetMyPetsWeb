@@ -121,7 +121,15 @@ export const locationBreakdownSchema = z.object({
   /** Only states with at least one account, largest first. */
   byState: z.array(z.object({ state: z.string(), count })),
   /** Every district with an account, GPS-placed only; a state's shortfall vs byState had no GPS. */
-  byDistrict: z.array(z.object({ state: z.string(), district: z.string(), count })),
+  byDistrict: z.array(
+    z.object({
+      state: z.string(),
+      district: z.string(),
+      count,
+      // The city names its users wrote, largest first; the rest of `count` wrote another town or none.
+      cities: z.array(z.object({ city: z.string(), count })).optional(),
+    }),
+  ),
   /** Top cities, largest first. `state` is null when the city could not be placed. */
   byCity: z.array(z.object({ city: z.string(), state: z.string().nullable(), count })),
 });

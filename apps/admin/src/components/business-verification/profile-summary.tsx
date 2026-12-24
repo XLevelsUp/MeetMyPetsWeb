@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/config/admin";
 import { useBusinessDetail } from "@/hooks/use-businesses";
+import { openingText } from "@/lib/opening-schedule";
 import { cn } from "@/lib/utils";
 
 const text = copy.businessReview.profile;
@@ -87,8 +88,9 @@ export function ProfileSummary({ businessId }: { businessId: string }) {
         {b.hours.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <p className="text-xs tracking-wide text-muted-foreground uppercase">{text.hours}</p>
+            <p className="text-sm font-medium">{openingText(b.openingSchedule, b.hours)}</p>
             <dl className="grid grid-cols-1 gap-x-6 gap-y-0.5 text-sm sm:grid-cols-2">
-              {hoursByDay(b.hours).map(({ day, value, closed }) => (
+              {hoursByDay(b.hours, b.openingSchedule).map(({ day, value, closed }) => (
                 <div key={day} className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">{day.slice(0, 3)}</dt>
                   <dd className={cn("tabular-nums", closed ? "text-rejected-fg" : "text-approved-fg")}>{value}</dd>

@@ -5,6 +5,8 @@ const LIVE_URL = "https://spots.meetmypets.app";
 const ownUrl = (process.env.NEXT_PUBLIC_SITE_URL || LIVE_URL).replace(/\/+$/, "");
 // Only the live site asks search engines to list it; Staging and local copies stay out of search.
 export const listed = ownUrl === LIVE_URL;
+// Set only once the MeetMyPets app opens these links; empty keeps every button on this site's own chat page.
+const appChatBase = (process.env.NEXT_PUBLIC_APP_CHAT_URL ?? "").replace(/\/+$/, "");
 
 export const site = {
   name: "PetSpots",
@@ -18,7 +20,40 @@ export const site = {
   reportEmail: "hello@meetmypets.app",
   // MeetMyPets' WhatsApp, as on meetmypets.app: digits only, for wa.me links.
   whatsapp: "919047055888",
+  playStoreUrl: "https://play.google.com/store/apps/details?id=com.xlu.meetmypets",
+  // Empty until the iPhone app is in the App Store; until then iPhone visitors are offered WhatsApp and Call instead.
+  appStoreUrl: "",
+  appChat: { ready: Boolean(appChatBase), base: appChatBase },
 } as const;
+
+// What the visitor tapped, in the backend's start_business_chat p_context words; the name is at most 80 characters there.
+export const CHAT_TYPES = ["product", "service", "visit", "brand"] as const;
+export type ChatAbout = { type: (typeof CHAT_TYPES)[number]; name?: string };
+
+// The app's limits for a chat link.
+export const CHAT_MESSAGE_MAX = 400;
+const CHAT_NAME_MAX = 80;
+// Cuts to the limit without leaving half an emoji at the end.
+export const cutText = (text: string, max: number) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+
+function chatQuery(message: string, about?: ChatAbout): string {
+  const q = new URLSearchParams({ m: cutText(message, CHAT_MESSAGE_MAX) });
+  if (about) q.set("type", about.type);
+  if (about?.name?.trim()) q.set("name", cutText(about.name.trim(), CHAT_NAME_MAX));
+  // %20, not "+": some app link parsers keep a plus sign as typed.
+  return q.toString().replace(/\+/g, "%20");
+}
+
+// The MeetMyPets app link that opens a chat with this business, with the message typed in.
+export const appChatLink = (slug: string, message: string, about?: ChatAbout) => `${site.appChat.base}/${encodeURIComponent(slug)}?${chatQuery(message, about)}`;
+
+// Android: asks for the app by name, so it opens even when the phone hasn't verified our links; without the app it goes to Google Play.
+export const androidChatLink = (slug: string, message: string, about?: ChatAbout) =>
+  `${appChatLink(slug, message, about).replace(/^https?:/, "intent:")}#Intent;scheme=https;package=com.xlu.meetmypets;S.browser_fallback_url=${encodeURIComponent(site.playStoreUrl)};end`;
+
+// Where every enquiry button goes: straight into the app once it is ready, until then this site's chat page.
+export const chatHref = (slug: string, message: string, about?: ChatAbout) =>
+  site.appChat.ready ? appChatLink(slug, message, about) : `/${encodeURIComponent(slug)}/chat?${chatQuery(message, about)}`;
 
 export const copy = {
   nav: {
@@ -29,7 +64,7 @@ export const copy = {
   },
   home: {
     title: "Every pet business deserves its own spot online.",
-    lead: "A free web page for your pet business, so pet parents nearby can find you on MeetMyPets.",
+    lead: "A free website for your business. A simpler way for pet parents to discover you.",
     nameLabel: "What's your shop called?",
     namePlaceholder: "e.g. Happy Paws",
     address: "Your address:",
@@ -43,34 +78,34 @@ export const copy = {
   },
   // An offer with a limit, not a claim that 1,000 businesses already joined. The number is live, or not shown at all.
   vip: {
-    title: "First 1,000 businesses get VIP access",
-    body: "Every business that registers takes one place. Get yours while there's room.",
+    title: "Be Among Our First 1,000 VIP Businesses",
+    body: "Be part of the first 1,000 businesses shaping the pet care community.",
     left: "{n} places left",
     lastOne: "1 place left",
     unit: "places left",
     unitOne: "place left",
     full: "All 1,000 VIP places are taken",
-    cta: "Get my place",
+    cta: "Claim my Spot",
     joined: "{n} businesses have already joined",
     hero: "Register now to claim yours.",
     imageAlt: "A husky, a tabby cat, a lop-eared rabbit and a cockatiel side by side",
   },
   problem: {
-    title: "The same questions, every single day?",
-    lead: "Price, timings, location… Let your PetSpots page answer them, so you can get back to the pets.",
+    title: "Give your business a voice online.",
+    lead: "Make it easier for customers to know what you offer and when to visit.",
     without: "Without PetSpots",
     with: "With PetSpots",
-    messages: ["What's the price for a bath?", "Are you open on Sunday?", "Where is your shop exactly?", "Do you have a website?"],
-    more: "+ many more like these, every day",
-    reply: "Hi! Everything is on our page 👇",
+    messages: ["How much does grooming cost?", "What are your opening hours?", "Where is your shop exactly?", "What services do you offer?"],
+    more: "Different customers. Same questions.",
+    reply: "Hi! All our business details are just a tap away",
     answers: ["Prices", "Timings", "Location"],
-    thanks: "Great, booked for Sunday! 🐾",
+    thanks: "Perfect! See you on Sunday.",
     pugAlt: "A puzzled pug puppy, tired of the same questions",
     dogAlt: "A happy shih tzu puppy",
   },
   tour: {
-    title: "One page. Everything pet owners need.",
-    lead: "Pick a feature to see it on the page.",
+    title: "Everything your business needs. One Spot.",
+    lead: "Choose what your own website could look like.",
     typeLabel: "See it as:",
     items: [
       { part: "look", title: "Your own look", body: "Photos, logo and colours." },
@@ -96,12 +131,12 @@ export const copy = {
     find: "Find us",
   },
   nearby: {
-    title: "Be found by pet owners nearby.",
-    body: "Pet parents on MeetMyPets look for care close to home. Your page",
-    bodyMark: "puts your shop on their map.",
+    title: "Your next customer could be closer than you think.",
+    body: "Be discoverable on MeetMyPets",
+    bodyMark: "whenever someone nearby searches for you.",
     points: [
       { title: "They search near them", body: "For a groomer, a vet or a pet store close by." },
-      { title: "Your shop shows up", body: "With how far away it is and your Verified badge." },
+      { title: "They Find Your Business", body: "They see your business, distance and verification status." },
       { title: "They reach you in one tap", body: "Call, WhatsApp or get directions to your door." },
     ],
     asking: "Looking for {want}!",
@@ -113,7 +148,7 @@ export const copy = {
     title: "One link. Put it everywhere.",
     body: "Customers open it and see your prices, timings and location. No more typing the same reply.",
     placesLabel: "Places to share your link",
-    places: ["Send it on WhatsApp", "Add it to Instagram", "Print it for your counter"],
+    places: ["Share on WhatsApp", "Add it to Instagram", "Display at Your Store"],
     customer: "Priya",
     ask: "Hi! What are your prices?",
     reply: "Everything is here:",
@@ -124,14 +159,14 @@ export const copy = {
   audience: {
     title: "Whatever you do for pets, there's a spot for you.",
     lead: "Pick your kind of business to start your page.",
-    cta: "Start my page",
+    cta: "Claim My Spot",
     trades: [
-      { label: "Grooming", body: "List every bath, trim and spa day with its price.", type: "grooming", chips: ["Bath and dry", "Haircut", "Nail trim"] },
-      { label: "Vet clinics", body: "Show your timings, and whether you take emergencies.", type: "veterinary", chips: ["Check-ups", "Vaccination", "Emergencies"] },
-      { label: "Pet stores", body: "Show what you sell, the price and what's in stock.", type: "pet_store", chips: ["Food and treats", "Toys", "Beds and litter"] },
-      { label: "Boarding", body: "Share your rates, timings and location.", type: "boarding_daycare", chips: ["Overnight stay", "Day care", "Pick-up and drop"] },
-      { label: "Training", body: "Say what you teach and how far you travel.", type: "training", chips: ["Puppy training", "Obedience", "Behaviour"] },
-      { label: "And more", body: "Food, pharmacy, adoption, photography, transport, aquariums and others.", type: null, chips: ["Photography", "Pet transport", "Aquariums"] },
+      { label: "Grooming & Spa", body: "Showcase your grooming services, packages and prices.", type: "grooming", chips: ["Bath and dry", "Haircut", "Nail trim"] },
+      { label: "Veterinary Clinics", body: "Display your services, consultation hours and emergency availability.", type: "veterinary", chips: ["Check-ups", "Vaccination", "Emergencies"] },
+      { label: "Pet Stores", body: "Showcase your products, prices and availability.", type: "pet_store", chips: ["Food and treats", "Toys", "Beds and litter"] },
+      { label: "Pet Boarding", body: "Showcase your boarding facilities, rates and availability.", type: "boarding_daycare", chips: ["Overnight stay", "Day care", "Pick-up and drop"] },
+      { label: "Pet Training", body: "Showcase your training programmes, prices and service areas.", type: "training", chips: ["Puppy training", "Obedience", "Behaviour"] },
+      { label: "More Pet Businesses", body: "Food, pharmacy, adoption, photography, transport and more — all belong here.", type: null, chips: ["Photography", "Pet transport", "Aquariums"] },
     ],
   },
   quick: {
@@ -164,30 +199,31 @@ export const copy = {
     note: "Use them together: put your PetSpots link in your Instagram bio.",
   },
   family: {
-    title: "PetSpots is part of MeetMyPets.",
-    body: "MeetMyPets is the app for pet parents. PetSpots is the website for pet businesses. Together, they bring pet parents to your door.",
-    parents: "For pet parents",
-    parentsKind: "The mobile app",
-    you: "For pet businesses",
-    youKind: "Your free website",
+    title: "Two platforms. One connected pet community.",
+    body: "One connected platform where pet parents discover, pet businesses grow and the pet community comes together.",
+    parents: "For those who love pets",
+    parentsKind: "Find your community",
+    you: "For those who care for pets",
+    youKind: "Showcase, connect and grow",
     catAlt: "A fluffy ragdoll cat sitting by the MeetMyPets card",
     puppyAlt: "A golden retriever puppy tilting its head by the PetSpots card",
     rabbitAlt: "A rabbit peeking over the two cards",
-    howTitle: "How pet parents find you",
+    howTitle: "How MeetMyPets helps pet parents find you",
     cta: "See the MeetMyPets app",
     ctaNewTab: "(opens meetmypets.app in a new tab)",
     steps: [
-      { title: "They open MeetMyPets", body: "Pet parents use the app to look after their pets." },
-      { title: "They search for pet care", body: "A groomer, a vet or a pet store near them." },
-      { title: "They find your page", body: "And call or WhatsApp you straight away." },
+      { title: "They Open MeetMyPets", body: "Their search for pet care starts here." },
+      { title: "A Search Brings Them Closer", body: "They search for pet essentials and services nearby." },
+      { title: "Your Spot Catches Their Attention", body: "Discover your registered business profile." },
+      { title: "They Connect Beyond the App", body: "They reach out via call or WhatsApp." },
     ],
   },
   steps: {
     title: "Online in 3 simple steps",
     items: [
-      { title: "Sign up", tag: "Free", imageAlt: "A toy poodle waving hello", body: "Takes about 10 minutes." },
-      { title: "Go live", tag: "Live", imageAlt: "A beagle puppy jumping with joy", body: "Your page is online right away." },
-      { title: "Get verified", tag: "Verified", imageAlt: "A proud husky in a blue bandana", body: "Our team checks you and adds the badge." },
+      { title: "Sign up", tag: "Free", imageAlt: "A toy poodle waving hello", body: "Get your pet business online in minutes." },
+      { title: "Go live", tag: "Live", imageAlt: "A beagle puppy jumping with joy", body: "Your website is ready to share." },
+      { title: "Get verified", tag: "Verified", imageAlt: "A proud husky in a blue bandana", body: "Get recognised with MeetMyPets badge." },
     ],
     readyLabel: "Have ready:",
     ready: ["Address", "Opening hours", "Phone number"],
@@ -195,21 +231,21 @@ export const copy = {
   },
   trust: {
     title: "The Verified badge earns their trust.",
-    lead: "Pet owners pick shops they can trust. The badge shows",
-    leadMark: "a real person checked your business.",
+    lead: "Every MeetMyPets Verified badge reflects",
+    leadMark: "a business reviewed by our team.",
     badge: "Verified",
     listing: "Your brand",
     listingNote: "Checked by PetSpots",
     imageAlt: "A beagle puppy and a ragdoll kitten cuddled together",
     items: [
-      { title: "Checked by a real person", body: "Our team reviews every business." },
-      { title: "Seen the moment they visit", body: "The badge sits right on your page." },
-      { title: "Your documents stay private", body: "Encrypted and seen only by our team." },
+      { title: "Checked by a real person", body: "Every Verified Spot is reviewed by MeetMyPets." },
+      { title: "Seen the moment they visit", body: "Your Verified badge is visible on your website." },
+      { title: "Your documents stay private", body: "Accessible only to our team." },
     ],
   },
   faq: {
-    title: "Questions? Just ask.",
-    lead: "Tap a question and the pets will answer.",
+    title: "Everything you need to know.",
+    lead: "Tap a question and let our little experts answer.",
     helpTitle: "Still have a question?",
     helpCta: "Email us",
     imageAlt: "A hamster and a cockatiel peeking over the edge",
@@ -223,9 +259,9 @@ export const copy = {
     ],
   },
   closing: {
-    title: "Your next customer has four paws.",
-    lead: "Or two wings. Create your free page today.",
-    cta: "Create my page",
+    title: "Your passion for pets deserves to be discovered.",
+    lead: "Create your free page today.",
+    cta: "Create my Spot",
     imageAlt: "A guinea pig, rabbit, kitten, Dalmatian puppy, Cavapoo puppy, grey cat and budgie sitting in a row",
   },
   footer: {

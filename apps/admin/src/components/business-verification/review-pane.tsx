@@ -9,6 +9,7 @@ import { ChangeRequestCard } from "@/components/business-verification/change-req
 import { DocumentDialog } from "@/components/business-verification/document-dialog";
 import { ProfileSummary } from "@/components/business-verification/profile-summary";
 import { ReasonDialog } from "@/components/business-verification/reason-dialog";
+import { PublicOwnerName } from "@/components/business-verification/public-owner-name";
 import { ReviewWarnings } from "@/components/business-verification/review-warnings";
 import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
@@ -354,6 +355,9 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
               <dl className="flex flex-col gap-3">
                 <Row label={text.ownerName}>
                   <OwnerName key={b.id} business={b} />
+                </Row>
+                <Row label={text.publicName.label}>
+                  <PublicOwnerName businessId={b.id} name={b.publicOwnerName} status={b.status} />
                 </Row>
                 <Row label={text.ownerEmail}>
                   {b.ownerAccountId ? (

@@ -56,7 +56,7 @@ export function NearbyMap() {
   const wants = [type.label, n.wantVet, n.wantFood];
 
   return (
-    <div aria-hidden="true" className="@container relative aspect-[4/5] w-full overflow-hidden rounded-[2rem] bg-[#dfe5fb] shadow-[0_30px_60px_-34px_rgb(10_16_60/0.55)] lg:aspect-[6/5] lg:rounded-[2.5rem]" style={{ "--shop": type.colour } as React.CSSProperties}>
+    <div aria-hidden="true" className="@container relative aspect-[4/5] w-full overflow-hidden rounded-[2rem] bg-[#dfe5fb] shadow-[0_30px_60px_-34px_rgb(33_39_56/0.55)] lg:aspect-[6/5] lg:rounded-[2.5rem]" style={{ "--shop": type.colour } as React.CSSProperties}>
       <svg viewBox="0 0 600 500" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" fill="none" strokeLinecap="round">
         <path d="M410 -20c-10 70 80 110 74 180s-88 86-64 160 130 84 220 96V-20Z" fill="#c8d4fa" />
         <path d="M-20 360c60 10 120-30 150-80s90-60 130-40" stroke="#c8d4fa" strokeWidth="46" opacity="0.7" />
@@ -77,12 +77,12 @@ export function NearbyMap() {
         const right = p.wide[0] > 50;
         return (
           <span key={p.src} className={cn("absolute -translate-1/2", AT)} style={place(p)}>
-            <span className={cn("bob relative block size-[13cqw] max-h-14 max-w-14 min-h-10 min-w-10 overflow-hidden rounded-full border-[3px] border-white bg-white shadow-[0_10px_20px_-8px_rgb(10_16_60/0.6)]", i === asking && "ring-4 ring-zest")} style={{ animationDelay: `${i * 0.4}s` }}>
+            <span className={cn("bob relative block size-[13cqw] max-h-14 max-w-14 min-h-10 min-w-10 overflow-hidden rounded-full border-[3px] border-white bg-white shadow-[0_10px_20px_-8px_rgb(33_39_56/0.6)]", i === asking && "ring-4 ring-zest")} style={{ animationDelay: `${i * 0.4}s` }}>
               <Image src={p.src} alt="" fill sizes="56px" className={cn("object-cover", p.pos)} />
             </span>
             <span className="absolute top-full left-1/2 mt-1 -translate-x-1/2 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-[#212738] shadow-sm sm:text-[11px]">{p.away}</span>
             {i === asking ? (
-              <span key={asking} className={cn("chip absolute bottom-full mb-2 rounded-2xl bg-[#0d1233] px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-white sm:px-3 sm:text-[13px]", right ? "right-0 rounded-br-sm" : "left-0 rounded-bl-sm")}>
+              <span key={asking} className={cn("chip absolute bottom-full mb-2 rounded-2xl bg-[#212738] px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap text-white sm:px-3 sm:text-[13px]", right ? "right-0 rounded-br-sm" : "left-0 rounded-bl-sm")}>
                 {n.asking.replace("{want}", wants[p.look])}
               </span>
             ) : null}
@@ -91,7 +91,7 @@ export function NearbyMap() {
       })}
 
       <div className={cn("absolute flex -translate-x-1/2 -translate-y-full flex-col items-center", AT)} style={place(SHOP)}>
-        <div className="flex max-w-[62cqw] items-center gap-2 rounded-2xl bg-white p-2 pr-3.5 text-[#212738] shadow-[0_18px_40px_-16px_rgb(10_16_60/0.45)] lg:max-w-56 lg:gap-2.5 lg:p-2.5 lg:pr-4">
+        <div className="flex max-w-[62cqw] items-center gap-2 rounded-2xl bg-white p-2 pr-3.5 text-[#212738] shadow-[0_18px_40px_-16px_rgb(33_39_56/0.45)] lg:max-w-56 lg:gap-2.5 lg:p-2.5 lg:pr-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-(--shop) text-white transition-colors duration-700 lg:size-10">
             <type.icon className="size-4.5 lg:size-5" />
           </span>

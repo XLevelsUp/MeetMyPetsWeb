@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, type MouseEvent } from "react";
 
+import { BusinessTrustCell } from "@/components/business-trust/business-trust-cell";
 import { BusinessFilters } from "@/components/businesses/business-filters";
 import { stoppedAt } from "@/components/businesses/business-format";
 import { BusinessLogo } from "@/components/businesses/business-logo";
@@ -38,8 +39,8 @@ import { cn } from "@/lib/utils";
 // A row click must not hijack a link, a button, or a text selection.
 const INTERACTIVE = "a,button,input,select,textarea,[role='menu'],[role='dialog']";
 
-// Business, Owner, Category, City, Status, Joined, View.
-const COLUMN_COUNT = 7;
+// Business, Owner, Category, City, Status, Trust score, Joined, View.
+const COLUMN_COUNT = 8;
 // Not finished: Email, Phone, Business, Stopped at, Started, View.
 const DRAFT_COLUMN_COUNT = 6;
 
@@ -54,6 +55,7 @@ const CSV_COLUMNS: readonly CsvColumn<BusinessSummary>[] = [
   { header: "City", value: (b) => b.city },
   { header: "State", value: (b) => b.state },
   { header: "Status", value: (b) => (b.closed ? statusLabels.closed : (statusLabels[b.status ?? ""] ?? b.status)) },
+  { header: "Trust score", value: (b) => b.trustScore },
   { header: "Business email", value: (b) => b.email },
   { header: "Phone", value: (b) => b.phone },
   { header: "Owner", value: (b) => b.owner?.displayName ?? "" },
@@ -240,6 +242,7 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
                         <TableHead>{text.columns.category}</TableHead>
                         <SortableHead column="city" label={text.columns.city} activeColumn={query.sort} direction={query.dir} onSort={sortBy} />
                         <TableHead className="w-36 min-w-[8.5rem]">{text.columns.status}</TableHead>
+                        <TableHead className="whitespace-nowrap">{text.columns.trust}</TableHead>
                       </>
                     )}
                     <SortableHead column="created_at" label={unfinished ? text.columns.started : text.columns.joined} activeColumn={query.sort} direction={query.dir} defaultDirection="desc" onSort={sortBy} />
@@ -311,6 +314,9 @@ export function BusinessesTable({ initialQuery }: { initialQuery: BusinessesQuer
                             </TableCell>
                             <TableCell className="w-36 min-w-[8.5rem]">
                               <BusinessStatusBadge status={business.status} closed={business.closed} />
+                            </TableCell>
+                            <TableCell>
+                              <BusinessTrustCell id={business.id} score={business.trustScore} />
                             </TableCell>
                             <TableCell className="text-muted-foreground">{formatDate(business.createdAt)}</TableCell>
                             <TableCell className="text-right">

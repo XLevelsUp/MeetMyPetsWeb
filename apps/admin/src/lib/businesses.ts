@@ -117,6 +117,7 @@ function toSummary(b: Row, categories: Map<string, string>, ownerMap: Map<string
     owner: ownerId ? (ownerMap.get(ownerId) ?? { id: ownerId, displayName: null, email: null }) : null,
     createdAt: str(b.created_at),
     onboardingStep: num(b.onboarding_step),
+    trustScore: num(b.trust_score),
   };
 }
 
@@ -266,6 +267,7 @@ export async function getBusinessDetail(id: string): Promise<BusinessResult<Busi
         establishedYear: num(b.established_year),
         updatedAt: str(b.updated_at),
         closedAt: str(b.deleted_at),
+        openingSchedule: str(b.opening_schedule),
         hours: hours
           .sort((a, z) => Number(a.day_of_week) - Number(z.day_of_week) || Number(a.shift_no) - Number(z.shift_no))
           .map((h) => ({

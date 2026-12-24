@@ -1,5 +1,6 @@
 import { copy } from "@/config/admin";
 import type { BusinessDetail } from "@/lib/business-contract";
+import { hasRealTimes, WEEK_ORDER } from "@/lib/opening-schedule";
 
 const t = copy.businesses.detail;
 
@@ -24,14 +25,17 @@ export function safeLink(value: string | null): string | null {
   }
 }
 
-export function hoursByDay(hours: BusinessDetail["hours"]) {
-  return t.days.map((day, i) => {
+// Open or closed for each day, Sunday first; times only for the choices that really have them.
+export function hoursByDay(hours: BusinessDetail["hours"], schedule: string | null) {
+  return WEEK_ORDER.map((i) => {
+    const day = t.days[i];
     const shifts = hours.filter((h) => h.day === i + 1);
     let value: string = t.closedDay;
     if (shifts.some((h) => h.open && h.allDay)) value = t.allDay;
-    else {
+    else if (shifts.some((h) => h.open)) {
       const open = shifts.filter((h) => h.open && h.opensAt && h.closesAt);
-      if (open.length > 0) value = open.map((h) => `${h.opensAt}–${h.closesAt}`).join(", ");
+      value = t.openDay;
+      if (hasRealTimes(schedule) && open.length > 0) value = open.map((h) => `${h.opensAt}–${h.closesAt}`).join(", ");
     }
     // day_of_week 1 = Monday; getDay() counts Sunday as 0.
     return { day, value, closed: value === t.closedDay, today: (new Date().getDay() + 6) % 7 === i };

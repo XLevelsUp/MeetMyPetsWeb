@@ -14,7 +14,7 @@ const a = copy.audience;
 const SHOPS = [
   { colour: "#4056f4", src: "/photos/grooming.webp", photo: true, width: 0, height: 0 },
   { colour: "var(--color-zest)", src: "/photos/vet.webp", photo: true, width: 0, height: 0 },
-  { colour: "#0d1233", src: "/photos/boxer-store.webp", photo: true, width: 0, height: 0 },
+  { colour: "#212738", src: "/photos/boxer-store.webp", photo: true, width: 0, height: 0 },
   { colour: "#8fa0ff", src: "/photos/daycare.webp", photo: true, width: 0, height: 0 },
   { colour: "#4056f4", src: "/photos/poodle-wave.webp", photo: false, width: 882, height: 1181 },
   { colour: "var(--color-zest)", src: "/photos/store.webp", photo: true, width: 0, height: 0 },
@@ -49,8 +49,9 @@ export function Trades() {
                   style={{ "--c": shop.colour } as React.CSSProperties}
                 >
                   <span aria-hidden="true" className="relative block">
-                    <span className="relative z-20 mx-auto -mb-1 block w-[84%] rounded-lg border-[3px] border-[#0d1233] bg-white px-2 py-1 text-center font-heading text-base leading-tight font-semibold text-[#0d1233] shadow-[0_6px_0_-2px_rgb(13_18_51/0.2)] md:text-lg lg:text-xl">
-                      {t.label}
+                    {/* Room for two lines, so a long name doesn't push its shop lower than the ones beside it. */}
+                    <span className="relative z-20 -mb-1 flex min-h-[54px] items-end justify-center md:min-h-[59px] lg:min-h-0">
+                      <span className="block w-[84%] rounded-lg border-[3px] border-[#212738] bg-white px-2 py-1 text-center font-heading text-base leading-tight font-semibold text-[#212738] shadow-[0_6px_0_-2px_rgb(33_39_56/0.2)] md:text-lg lg:text-xl">{t.label}</span>
                     </span>
                     <span className="awning relative z-10 block h-8 origin-top rounded-t-xl md:h-10" />
                     <span className="relative mx-[5%] block h-36 overflow-hidden border-x-[6px] border-(--c) bg-[#eef1ff] sm:h-44 md:h-48 lg:h-56">

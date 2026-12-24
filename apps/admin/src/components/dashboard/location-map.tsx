@@ -16,6 +16,8 @@ export type LocationMapProps = {
   state: string;
   byState: LocationBreakdown["byState"];
   byDistrict: LocationBreakdown["byDistrict"];
+  // Extra tooltip lines per district name, e.g. the cities its users wrote.
+  districtLines?: ReadonlyMap<string, string[]>;
   onSelectState: (state: string) => void;
   onError: () => void;
   // Screen-reader labels; default to the pet-app wording.
@@ -29,7 +31,7 @@ function ReportError({ onError }: { onError: () => void }) {
 }
 
 /** Lazily loaded with the map libraries: India by state, or one state by district. */
-export default function LocationMap({ view, state, byState, byDistrict, onSelectState, onError, labels }: LocationMapProps) {
+export default function LocationMap({ view, state, byState, byDistrict, districtLines, onSelectState, onError, labels }: LocationMapProps) {
   const t = labels ?? defaultText;
   const indiaFeatures = useMemo(() => indiaStateFeatures(), []);
   const stateCounts = useMemo(() => new Map(byState.map((r) => [r.state, r.count])), [byState]);
@@ -69,6 +71,7 @@ export default function LocationMap({ view, state, byState, byDistrict, onSelect
     <ChoroplethMap
       features={districts.data}
       counts={districtCounts}
+      details={districtLines}
       label={t.stateMapLabel.replace("{state}", state)}
       onError={onError}
     />

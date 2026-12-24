@@ -4,7 +4,7 @@ import { listQuerySchema, paginated, reasonSchema } from "@/lib/contract-shared"
 
 // Typed contract for Business Verification: the review queue, one business's review, and staff decisions.
 
-export const REVIEW_STATUS_FILTERS = ["under_review", "change_requests", "changes_needed", "verified", "suspended", "all"] as const;
+export const REVIEW_STATUS_FILTERS = ["under_review", "change_requests", "name_changes", "changes_needed", "verified", "suspended", "all"] as const;
 export type ReviewStatusFilter = (typeof REVIEW_STATUS_FILTERS)[number];
 
 export const DOCUMENT_TYPES = ["storefront_photo", "pan_or_id_proof", "category_licence", "business_proof"] as const;
@@ -97,6 +97,9 @@ export const businessReviewSchema = reviewQueueItemSchema.extend({
   ownerEmail: z.string().nullable(),
   // True when an encrypted legal owner name exists; it is only ever shown after an audited unlock.
   ownerNameLocked: z.boolean(),
+  // The plain owner name pet parents see on the verified card (business.owner_public_names); null hides the "Owner" line.
+  publicOwnerName: z.string().nullable(),
+  publicOwnerNameSetAt: z.string().nullable(),
   gstNumber: z.string().nullable(),
   noGst: z.boolean(),
   gstCheckStatus: z.string().nullable(),
@@ -118,6 +121,37 @@ export const changeRequestDecisionSchema = z.discriminatedUnion("accept", [
   z.object({ accept: z.literal(false), reason: reasonSchema }),
 ]);
 export type ChangeRequestDecision = z.infer<typeof changeRequestDecisionSchema>;
+
+// Same shape check as the backend's set_business_email, so a bad email is caught before it is sent.
+export const BUSINESS_EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+export const changeEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254).regex(BUSINESS_EMAIL_RE, "Enter a valid email address."),
+  reason: reasonSchema,
+});
+export type ChangeEmailRequest = z.infer<typeof changeEmailSchema>;
+
+export const closeBusinessSchema = z.object({ reason: reasonSchema });
+
+export const PUBLIC_OWNER_NAME_MAX = 100;
+export const publicOwnerNameSchema = z.object({
+  name: z.string().trim().min(2, "Enter the owner's name.").max(PUBLIC_OWNER_NAME_MAX).regex(/^[^\r\n]+$/, "Keep the name on one line."),
+  reason: reasonSchema,
+});
+export type PublicOwnerNameRequest = z.infer<typeof publicOwnerNameSchema>;
+export type CloseBusinessRequest = z.infer<typeof closeBusinessSchema>;
+
+// An owner's new display name waiting for staff (business.display_name_requests); pet parents see this name in the app.
+export const nameChangeSchema = z.object({
+  id: z.string(),
+  accountId: z.string(),
+  oldName: z.string().nullable(),
+  newName: z.string(),
+  createdAt: z.string().nullable(),
+  businesses: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+});
+export type NameChange = z.infer<typeof nameChangeSchema>;
+export const nameChangesResponseSchema = z.object({ items: z.array(nameChangeSchema) });
+export type NameChangesResponse = z.infer<typeof nameChangesResponseSchema>;
 export const REVIEW_DECISIONS = ["verify", "request_changes", "suspend", "unsuspend"] as const;
 export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
 

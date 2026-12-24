@@ -8,6 +8,8 @@ import { BrandColours } from "@/components/register/colour-picker";
 import { site } from "@/config/business";
 import { cn } from "@/lib/utils";
 import { ChoiceChips, Field, FieldError, FileField, RequiredMark, Select, TextArea, TextInput, Toggle } from "@/components/register/fields";
+import { ProductShowcase } from "@/components/register/optional-details";
+import { RowPhotoField } from "@/components/register/row-photo-field";
 import {
   documentProblem,
   hasShop,
@@ -15,18 +17,21 @@ import {
   isOnlineOnly,
   licencesNeeded,
   offersServices,
-  hoursSummary,
+  applySchedule,
+  scheduleFromHours,
   sellsProducts,
   slugify,
   slugIssue,
   type Errors,
   type FormFiles,
   type FormOne,
+  type Optional,
 } from "@/lib/register/form-state";
 import {
   BUSINESS_MODELS,
   CATEGORIES,
   DAYS,
+  OPENING_SCHEDULES,
   FULFILMENT_MODES,
   INDIAN_STATES,
   LIMITS,
@@ -40,6 +45,7 @@ import {
 } from "@/lib/register/options";
 import { searchAddress, type AddressMatch } from "@/lib/register/address-search";
 import { coordsFromText, inIndia, isGoogleMapsLink, isShortMapLink, type LatLng } from "@/lib/register/map-link";
+import { mediaUrl } from "@/lib/register/save";
 
 // Leaflet needs the browser, so the map loads only there; a plain box holds its space meanwhile.
 const LocationMap = dynamic(() => import("@/components/register/location-map"), {
@@ -53,6 +59,9 @@ export type StepProps = {
   files: FormFiles;
   setFile: (key: keyof FormFiles, file: File | null) => void;
   errors: Errors;
+  // The extra-details answers, for the product list on the Products step.
+  o?: Optional;
+  setOpt?: (patch: Partial<Optional>) => void;
 };
 
 const SITE_HOST = site.url.replace(/^https?:\/\//, "");
@@ -113,10 +122,10 @@ function DistanceInput({
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="field-theme flex flex-col gap-6 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
+    <fieldset className="field-theme flex flex-col gap-6 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(33_39_56/0.45)] ring-1 ring-line md:p-7">
       <legend className="sr-only">{title}</legend>
       <h3 aria-hidden="true" className="flex items-center gap-2.5 font-heading text-lg font-semibold text-ink md:text-xl">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-[#0d1233]">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-[#212738]">
           <PawPrint className="size-4" />
         </span>
         {title}
@@ -291,6 +300,7 @@ export function StepBrand({ f, set, files, setFile, errors }: StepProps) {
                 id={id}
                 kind="image"
                 file={files.logo}
+                savedUrl={mediaUrl(f.logoPath)}
                 onChange={(file) => setFile("logo", file)}
                 check={imageProblem}
                 accept={IMAGE_ACCEPT}
@@ -305,10 +315,26 @@ export function StepBrand({ f, set, files, setFile, errors }: StepProps) {
                 id={id}
                 kind="image"
                 file={files.cover}
+                savedUrl={mediaUrl(f.coverPath)}
                 onChange={(file) => setFile("cover", file)}
                 check={imageProblem}
                 accept={IMAGE_ACCEPT}
                 requirements="JPEG, PNG or WebP · up to 10 MB"
+                describedBy={describedBy}
+              />
+            )}
+          </Field>
+          <Field label="Main photo" optional>
+            {({ id, describedBy }) => (
+              <FileField
+                id={id}
+                kind="image"
+                file={files.hero}
+                savedUrl={mediaUrl(f.heroPath)}
+                onChange={(file) => setFile("hero", file)}
+                check={imageProblem}
+                accept={IMAGE_ACCEPT}
+                requirements="Tall photo · JPEG, PNG or WebP · up to 10 MB"
                 describedBy={describedBy}
               />
             )}
@@ -331,7 +357,7 @@ export function StepBrand({ f, set, files, setFile, errors }: StepProps) {
 }
 
 // Step 3 — products and/or services, shown by the answer in step 1.
-export function StepOffer({ f, set, errors }: StepProps) {
+export function StepOffer({ f, set, errors, o, setOpt }: StepProps) {
   const products = sellsProducts(f.businessModel);
   const services = offersServices(f.businessModel);
   const updateService = (i: number, patch: Partial<FormOne["services"][number]>) =>
@@ -339,7 +365,9 @@ export function StepOffer({ f, set, errors }: StepProps) {
   const have = new Set(f.services.map((s) => s.name.trim().toLowerCase()));
   const ideas = [...new Set(f.categories.flatMap((c) => SERVICE_SUGGESTIONS[c] ?? []))].filter((n) => !have.has(n.toLowerCase()));
   // A suggestion fills the empty first row, otherwise it's added below.
+  const full = f.services.filter((s) => s.name.trim()).length >= LIMITS.servicesMax;
   const addService = (name: string) => {
+    if (full) return;
     const blank = f.services.findIndex((s) => !s.name.trim());
     const row = { name, note: "", priceType: "fixed" as const, price: "" };
     set({ services: blank >= 0 ? f.services.map((s, j) => (j === blank ? { ...s, name } : s)) : [...f.services, row] });
@@ -373,6 +401,7 @@ export function StepOffer({ f, set, errors }: StepProps) {
               )}
             </Field>
           ) : null}
+          {o && setOpt ? <ProductShowcase o={o} set={setOpt} errors={errors} /> : null}
         </Group>
       ) : null}
 
@@ -436,11 +465,14 @@ export function StepOffer({ f, set, errors }: StepProps) {
                   Short note (optional)
                   <TextInput value={s.note} maxLength={LIMITS.serviceNoteMax} placeholder="e.g. Includes bath, haircut and nail trim" onChange={(e) => updateService(i, { note: e.target.value })} />
                 </label>
+                <div className="md:col-span-4">
+                  <RowPhotoField id={`service-photo-${i}`} row={s} onChange={(patch) => updateService(i, patch)} label={s.name.trim() || `service ${i + 1}`} />
+                </div>
                 <FieldError id={`services-${i}-price-error`} message={errors[`services.${i}.price`]} />
               </div>
             ))}
             <FieldError id="services-error" message={errors.services} />
-            {ideas.length > 0 ? (
+            {ideas.length > 0 && !full ? (
               <div className="flex flex-col gap-2 rounded-control border border-dashed p-3">
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                   <Sparkles className="size-4 text-primary-text" aria-hidden="true" />
@@ -463,11 +495,12 @@ export function StepOffer({ f, set, errors }: StepProps) {
             ) : null}
             <button
               type="button"
+              disabled={full || f.services.length >= LIMITS.servicesMax}
               onClick={() => set({ services: [...f.services, { name: "", note: "", priceType: "fixed", price: "" }] })}
-              className="inline-flex h-11 items-center gap-2 self-start rounded-control px-3 text-[15px] font-semibold text-primary-text hover:bg-selected"
+              className="inline-flex h-11 items-center gap-2 self-start rounded-control px-3 text-[15px] font-semibold text-primary-text hover:bg-selected disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="size-5" aria-hidden="true" />
-              Add service
+              {full ? `${LIMITS.servicesMax} services added` : `Add service (${f.services.filter((s) => s.name.trim()).length}/${LIMITS.servicesMax})`}
             </button>
           </div>
         </Group>
@@ -848,72 +881,41 @@ export function StepLocation({ f, set, errors }: StepProps) {
   );
 }
 
-// Step 5 — opening hours, folded to a summary of the smart default until the owner changes them.
+// Sunday first, as the app lists them; codes are positions in f.hours (0 = Monday).
+const WEEK = [6, 0, 1, 2, 3, 4, 5].map((i) => ({ code: String(i), name: DAYS[i] }));
+
+// Step 5 — opening hours: the app's dropdown, and for Custom the open days. Days only, no times.
 export function StepHours({ f, set, errors }: StepProps) {
-  const updateDay = (i: number, patch: Partial<FormOne["hours"][number]>) => set({ hours: f.hours.map((h, j) => (j === i ? { ...h, ...patch } : h)) });
-  const [editingHours, setEditingHours] = useState(false);
-  const hoursHaveErrors = Object.keys(errors).some((k) => k.startsWith("hours."));
+  const code = f.openingSchedule || scheduleFromHours(f.hours);
 
   return (
     <div className="flex flex-col gap-6">
       <Group title="Opening hours">
-        {!editingHours && !hoursHaveErrors ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <ul className="flex flex-col gap-1 text-[15px] text-ink">
-              {hoursSummary(f.hours).map((line) => (
-                <li key={line}>{line}</li>
+        <Field label="When are you open?" name="openingSchedule" required>
+          {({ id, describedBy }) => (
+            <Select id={id} value={code} aria-describedby={describedBy} onChange={(e) => set({ openingSchedule: e.target.value, hours: applySchedule(e.target.value, f.hours) })}>
+              {OPENING_SCHEDULES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {`${s.name} — ${s.hint}`}
+                </option>
               ))}
-            </ul>
-            <button
-              type="button"
-              onClick={() => setEditingHours(true)}
-              className="inline-flex h-11 shrink-0 items-center self-start rounded-control border bg-surface px-4 text-[15px] font-semibold text-ink hover:bg-surface-subtle sm:self-auto"
-            >
-              Change hours
-            </button>
-          </div>
-        ) : (
-        <ul className="flex flex-col divide-y">
-          {f.hours.map((h, i) => (
-            <li key={DAYS[i]} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="w-28 text-[15px] font-semibold text-ink">{DAYS[i]}</span>
-                <div className="flex flex-wrap items-center gap-4">
-                  <Toggle checked={h.open} onChange={(open) => updateDay(i, { open })} label={h.open ? "Open" : "Closed"} />
-                  {h.open ? <Toggle checked={h.allDay} onChange={(allDay) => updateDay(i, { allDay })} label="24 hours" /> : null}
-                </div>
-              </div>
-              {h.open && !h.allDay ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-                  <label className="sr-only" htmlFor={`opens-${i}`}>{`${DAYS[i]} opens at`}</label>
-                  <TextInput id={`opens-${i}`} type="time" value={h.opensAt} onChange={(e) => updateDay(i, { opensAt: e.target.value })} className="w-36" />
-                  to
-                  <label className="sr-only" htmlFor={`closes-${i}`}>{`${DAYS[i]} closes at`}</label>
-                  <TextInput id={`closes-${i}`} type="time" value={h.closesAt} onChange={(e) => updateDay(i, { closesAt: e.target.value })} className="w-36" />
-                  {i === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => set({ hours: f.hours.map((d) => (d.open ? { ...d, opensAt: h.opensAt, closesAt: h.closesAt, allDay: false } : d)) })}
-                      className="inline-flex h-11 items-center rounded-control px-3 text-sm font-semibold text-primary-text hover:bg-selected"
-                    >
-                      Copy to all open days
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              <FieldError id={`hours-${i}-error`} message={errors[`hours.${i}`]} />
-            </li>
-          ))}
-        </ul>
-        )}
-        {editingHours && !hoursHaveErrors ? (
-          <button
-            type="button"
-            onClick={() => setEditingHours(false)}
-            className="inline-flex h-11 items-center self-start rounded-control px-3 text-[15px] font-semibold text-primary-text hover:bg-selected"
-          >
-            Done
-          </button>
+            </Select>
+          )}
+        </Field>
+
+        {code === "custom" ? (
+          <Field label="Open days" name="hours" required error={errors.hours}>
+            {({ describedBy, invalid }) => (
+              <ChoiceChips
+                name="hours"
+                options={WEEK}
+                value={WEEK.filter((d) => f.hours[Number(d.code)].open).map((d) => d.code)}
+                onChange={(days) => set({ openingSchedule: "custom", hours: f.hours.map((h, i) => ({ ...h, open: days.includes(String(i)) })) })}
+                describedBy={describedBy}
+                invalid={invalid}
+              />
+            )}
+          </Field>
         ) : null}
       </Group>
     </div>

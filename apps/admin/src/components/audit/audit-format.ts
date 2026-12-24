@@ -66,6 +66,8 @@ const ACTION_TONES: Record<AuditAction, AuditTone> = {
   "breed.update": "content",
   "trust.restore": "restore",
   "trust.ban": "restrict",
+  "business.trust_restore": "restore",
+  "business.trust_ban": "restrict",
   "blog.create": "content",
   "blog.update": "content",
   "blog.publish": "restore",

@@ -83,9 +83,9 @@ function VipCard({ count }: { count: VipCount | null }) {
   return (
     <div className="relative mt-7 max-w-xl self-start md:col-start-1 md:mt-8">
       <span aria-hidden="true" className="vip-halo absolute inset-0 -z-10 rounded-2xl bg-zest blur-lg" />
-      <a href="#vip" className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-zest-soft to-zest-deep px-4 py-3.5 text-[#0d1233] shadow-[0_18px_40px_-18px_rgb(10_16_60/0.7)] md:px-5 md:py-4">
+      <a href="#vip" className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-zest-soft to-zest-deep px-4 py-3.5 text-[#212738] shadow-[0_18px_40px_-18px_rgb(33_39_56/0.7)] md:px-5 md:py-4">
         <span aria-hidden="true" className="vip-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 skew-x-12 bg-gradient-to-r from-transparent via-white/70 to-transparent" />
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#0d1233] text-zest">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#212738] text-zest">
           <Crown className="size-5" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
@@ -108,11 +108,11 @@ function Ribbon() {
       <div className="absolute inset-x-[-3%] top-1/2 -translate-y-1/2 -rotate-2">
         <div className="absolute inset-x-0 top-1/2 h-40 bg-selected" />
         <div className="relative overflow-hidden bg-zest py-3 md:py-4">
-          <p className="ribbon flex w-max items-center gap-6 font-heading text-xl font-semibold whitespace-nowrap text-[#0d1233] md:gap-8 md:text-3xl">
+          <p className="ribbon flex w-max items-center gap-6 font-heading text-xl font-semibold whitespace-nowrap text-[#212738] md:gap-8 md:text-3xl">
             {[...copy.home.trades, ...copy.home.trades, ...copy.home.trades].map((item, i) => (
               <span key={i} className="flex items-center gap-6 md:gap-8">
                 {item}
-                <span aria-hidden="true" className="block size-7 shrink-0 bg-[#0d1233] [mask:url(/photos/meetmypets-mark.webp)_center/contain_no-repeat] md:size-9" />
+                <span aria-hidden="true" className="block size-7 shrink-0 bg-[#212738] [mask:url(/photos/meetmypets-mark.webp)_center/contain_no-repeat] md:size-9" />
               </span>
             ))}
           </p>
@@ -129,7 +129,7 @@ function VipSection({ count }: { count: VipCount | null }) {
   return (
     <section id="vip" aria-labelledby="vip-title" className="pb-6 md:pb-8">
       <div className={wrap}>
-        <div className="relative grid grid-cols-1 overflow-hidden rounded-[2.5rem] bg-zest text-[#0d1233] md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="relative grid grid-cols-1 overflow-hidden rounded-[2.5rem] bg-zest text-[#212738] md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <Paw className="absolute -top-8 -right-8 size-48 rotate-12 text-zest-deep" />
           <div className="relative order-last flex flex-col justify-end pt-8 md:order-first md:pt-10">
             {count && !full ? (
@@ -144,8 +144,8 @@ function VipSection({ count }: { count: VipCount | null }) {
                     {v.joined.replace("{n}", (count.cap - count.remaining).toLocaleString("en-IN"))}
                   </p>
                 ) : null}
-                <span aria-hidden="true" className="mt-4 block h-4 overflow-hidden rounded-full bg-[#0d1233]/15">
-                  <span className="vip-fill block h-full rounded-full bg-[#0d1233]" style={{ width: `${Math.max(2, (count.remaining / count.cap) * 100)}%` }} />
+                <span aria-hidden="true" className="mt-4 block h-4 overflow-hidden rounded-full bg-[#212738]/15">
+                  <span className="vip-fill block h-full rounded-full bg-[#212738]" style={{ width: `${Math.max(2, (count.remaining / count.cap) * 100)}%` }} />
                 </span>
               </div>
             ) : null}
@@ -156,7 +156,7 @@ function VipSection({ count }: { count: VipCount | null }) {
               {full ? v.full : v.title}
             </h2>
             <p className="mt-4 text-lg">{v.body}</p>
-            <Link href="/register" data-magnet className="group mt-7 inline-flex min-h-14 items-center gap-2 rounded-2xl bg-[#0d1233] px-7 text-lg font-semibold text-white transition-colors hover:bg-[#1b2358]">
+            <Link href="/register" data-magnet className="group mt-7 inline-flex min-h-14 items-center gap-2 rounded-2xl bg-[#212738] px-7 text-lg font-semibold text-white transition-colors hover:bg-[#2c344a]">
               {v.cta}
               <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
@@ -210,8 +210,13 @@ export default async function HomePage() {
         {/* Who is behind this, and how the two sides meet. */}
         <section id="meetmypets" aria-labelledby="family-title" className="relative bg-selected pt-14 md:pt-20">
           <div className={cn(wrap, "pb-10 text-center md:pb-12")}>
-            <h2 id="family-title" className="mx-auto max-w-3xl font-heading text-display font-semibold text-balance text-ink">
-              {copy.family.title}
+            <h2 id="family-title" className="mx-auto max-w-5xl font-heading text-display font-semibold text-balance text-ink">
+              {/* Each sentence on its own line from tablets up */}
+              {copy.family.title.split(/(?<=\.) /).map((line) => (
+                <span key={line} className="md:block">
+                  {line}{" "}
+                </span>
+              ))}
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-balance text-ink-muted">{copy.family.body}</p>
             <FamilyHead />
@@ -236,7 +241,7 @@ export default async function HomePage() {
         {/* The answer: what a page holds, beside the page itself. */}
         <section id="features" aria-labelledby="features-title" className="pb-10 md:pb-14">
           <div className={wrap}>
-            <div data-paws="var(--color-zest)" className="relative overflow-hidden rounded-[2.5rem] bg-[#0d1233] px-6 py-8 text-white md:px-10 md:py-10 lg:px-14 lg:py-12 [&_:focus-visible]:outline-white">
+            <div data-paws="var(--color-zest)" className="relative overflow-hidden rounded-[2.5rem] bg-[#212738] px-6 py-8 text-white md:px-10 md:py-10 lg:px-14 lg:py-12 [&_:focus-visible]:outline-white">
               <PageTour />
             </div>
           </div>
@@ -244,7 +249,7 @@ export default async function HomePage() {
         <div className="bg-canvas">
           <Wave flip className="text-zest" />
         </div>
-        <section aria-labelledby="share-title" data-paws="#0d1233" className="overflow-x-clip bg-zest pt-4 pb-6 text-[#0d1233] [&_:focus-visible]:outline-[#0d1233]">
+        <section aria-labelledby="share-title" data-paws="#212738" className="overflow-x-clip bg-zest pt-4 pb-6 text-[#212738] [&_:focus-visible]:outline-[#212738]">
           <div className={cn(wrap, "text-center")}>
             <h2 id="share-title" className="mx-auto max-w-3xl font-heading text-display font-semibold text-balance">
               {copy.share.title}
@@ -297,7 +302,7 @@ export default async function HomePage() {
                       <div className="relative flex h-40 w-36 shrink-0 items-end justify-center md:h-72 md:w-full md:max-w-72">
                         <Spot shape={(i % 3) as 0 | 1 | 2} className={cn("absolute inset-x-0 bottom-0 h-32 w-full md:h-60", pet.spot)} />
                         <Image data-pet src={pet.src} alt={s.imageAlt} width={pet.width} height={pet.height} sizes="260px" className={cn("relative w-auto", pet.size)} />
-                        <span aria-hidden="true" className="absolute top-1 left-0 flex size-10 -rotate-6 items-center justify-center rounded-full bg-[#0d1233] font-heading text-lg font-semibold text-white ring-4 ring-canvas md:top-4 md:left-2 md:size-14 md:text-2xl">
+                        <span aria-hidden="true" className="absolute top-1 left-0 flex size-10 -rotate-6 items-center justify-center rounded-full bg-[#212738] font-heading text-lg font-semibold text-white ring-4 ring-canvas md:top-4 md:left-2 md:size-14 md:text-2xl">
                           {i + 1}
                         </span>
                       </div>
@@ -337,9 +342,9 @@ export default async function HomePage() {
         <VipSection count={vip} />
 
         <div className="bg-canvas">
-          <Wave className="text-[#0d1233]" />
+          <Wave className="text-[#212738]" />
         </div>
-        <section aria-labelledby="trust-title" data-paws="var(--color-zest)" className="bg-[#0d1233] pt-4 pb-12 text-white md:pb-14">
+        <section aria-labelledby="trust-title" data-paws="var(--color-zest)" className="bg-[#212738] pt-4 pb-12 text-white md:pb-14">
           <div className={cn(wrap, "grid grid-cols-1 items-center gap-14 md:grid-cols-2 lg:gap-20")}>
             <div className="relative mx-auto w-full max-w-[32rem]">
               <Spot shape={2} className="absolute inset-x-0 top-[2%] h-[92%] w-full text-petspots" />
@@ -367,14 +372,14 @@ export default async function HomePage() {
                 {copy.trust.title}
               </h2>
               <p className="mt-4 text-lg text-[#dfe4ff]">
-                {copy.trust.lead} <mark className="marker rounded-sm px-1 font-semibold text-[#0d1233]">{copy.trust.leadMark}</mark>
+                {copy.trust.lead} <mark className="marker rounded-sm px-1 font-semibold text-[#212738]">{copy.trust.leadMark}</mark>
               </p>
               <ul className="mt-7 flex flex-col gap-3">
                 {copy.trust.items.map((t, i) => {
                   const Icon = TRUST_ICONS[i];
                   return (
                     <li key={t.title} className="flex items-center gap-4 rounded-3xl bg-white/8 p-3.5 pr-5 ring-1 ring-white/10 md:p-4">
-                      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-zest text-[#0d1233]">
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-zest text-[#212738]">
                         <Icon className="size-6" aria-hidden="true" />
                       </span>
                       <span>
@@ -428,7 +433,7 @@ export default async function HomePage() {
 
       <QuickActions />
 
-      <footer className="bg-[#0d1233] text-[#c6cdf2]">
+      <footer className="bg-[#212738] text-[#c6cdf2]">
         <div className={cn(wrap, "flex flex-col gap-4 py-8 text-sm md:flex-row md:items-center md:justify-between")}>
           <p>{copy.footer.rights.replace("{year}", String(year))}</p>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5">

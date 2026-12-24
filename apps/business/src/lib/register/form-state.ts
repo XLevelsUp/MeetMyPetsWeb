@@ -3,6 +3,7 @@ import {
   DEFAULT_PRIMARY_COLOUR,
   DEFAULT_SECONDARY_COLOUR,
   LIMITS,
+  OPENING_SCHEDULES,
   RESERVED_SLUGS,
   SLUG_MAX,
   SLUG_MIN,
@@ -10,12 +11,13 @@ import {
   type CategoryCode,
   type PriceType,
 } from "./options";
+import type { RowPhoto } from "./row-photos";
 
 // Form 1 (4 steps) + optional details, and the checks behind Next and Submit (mirrors business.submit_for_review, §4).
 
 export type DayHours = { open: boolean; allDay: boolean; opensAt: string; closesAt: string; secondShift: boolean; opens2: string; closes2: string };
-export type ServiceRow = { name: string; note: string; priceType: PriceType; price: string };
-export type ProductRow = { name: string; price: string; inStock: boolean };
+export type ServiceRow = { name: string; note: string; priceType: PriceType; price: string } & RowPhoto;
+export type ProductRow = { name: string; price: string; inStock: boolean } & RowPhoto;
 export type HolidayRow = { date: string; closed: boolean; opensAt: string; closesAt: string; note: string };
 
 export type FormOne = {
@@ -47,6 +49,8 @@ export type FormOne = {
   latitude: number | null;
   longitude: number | null;
   hours: DayHours[];
+  // business.businesses.opening_schedule; "custom" means the days below are set one by one.
+  openingSchedule: string;
   phone: string;
   whatsappSameAsPhone: boolean;
   whatsapp: string;
@@ -58,21 +62,26 @@ export type FormOne = {
   displayNameEdited: boolean;
   gstNumber: string;
   noGst: boolean;
-  // Set once the draft is saved: the database row, and where the uploaded logo and cover live in business-media.
+  // Set once the draft is saved: the database row, and where the uploaded logo, cover and main photo live in business-media.
   businessId: string | null;
   logoPath: string | null;
   coverPath: string | null;
+  heroPath: string | null;
 };
 
 // Files can't be kept across a page reload, so they live apart from the text fields.
 export type FormFiles = {
   logo: File | null;
   cover: File | null;
+  hero: File | null;
   storefrontPhoto: File | null;
   idProof: File | null;
   licence: File | null;
   businessProof: File | null;
 };
+
+// A gallery photo: `id` once saved; `status` is the backend's check (only "approved" ones reach visitors).
+export type GalleryPhoto = { id?: string | null; status?: string | null; photoPath?: string | null; photoKey?: string };
 
 export type Optional = {
   tagline: string;
@@ -82,6 +91,7 @@ export type Optional = {
   topBrands: string;
   products: ProductRow[];
   holidays: HolidayRow[];
+  gallery: GalleryPhoto[];
   hideExactAddress: boolean;
   emergency: boolean;
 };
@@ -119,6 +129,7 @@ export function emptyFormOne(): FormOne {
     latitude: null,
     longitude: null,
     hours: [day(true), day(true), day(true), day(true), day(true), day(true), day(false)],
+    openingSchedule: "mon_sat",
     phone: "",
     whatsappSameAsPhone: true,
     whatsapp: "",
@@ -132,10 +143,11 @@ export function emptyFormOne(): FormOne {
     businessId: null,
     logoPath: null,
     coverPath: null,
+    heroPath: null,
   };
 }
 
-export const emptyFiles = (): FormFiles => ({ logo: null, cover: null, storefrontPhoto: null, idProof: null, licence: null, businessProof: null });
+export const emptyFiles = (): FormFiles => ({ logo: null, cover: null, hero: null, storefrontPhoto: null, idProof: null, licence: null, businessProof: null });
 
 export function emptyOptional(): Optional {
   return {
@@ -146,6 +158,7 @@ export function emptyOptional(): Optional {
     topBrands: "",
     products: [],
     holidays: [],
+    gallery: [],
     hideExactAddress: false,
     emergency: false,
   };
@@ -158,25 +171,43 @@ export function to12h(t: string): string {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-function dayText(h: DayHours): string {
-  if (!h.open) return "Closed";
-  if (h.allDay) return "Open 24 hours";
-  const first = `${to12h(h.opensAt)} – ${to12h(h.closesAt)}`;
-  return h.secondShift ? `${first}, ${to12h(h.opens2)} – ${to12h(h.closes2)}` : first;
+// Fills the seven days the way the app does. Nobody types times: Mornings and Evenings have their own, the rest get a stand-in 9 AM – 8 PM.
+export function applySchedule(code: string, hours: DayHours[]): DayHours[] {
+  const s = OPENING_SCHEDULES.find((x) => x.code === code);
+  return hours.map((h, i) => {
+    const base = day(s?.days ? s.days[i] === 1 : h.open);
+    return { ...base, allDay: Boolean(s?.allDay), opensAt: s?.times?.[0] ?? base.opensAt, closesAt: s?.times?.[1] ?? base.closesAt };
+  });
 }
 
-// Consecutive days with the same hours share a line: "Mon–Sat 9:00 AM – 8:00 PM", "Sun Closed".
-export function hoursSummary(hours: DayHours[]): string[] {
-  const lines: string[] = [];
-  let start = 0;
-  for (let i = 1; i <= hours.length; i++) {
-    if (i === hours.length || dayText(hours[i]) !== dayText(hours[start])) {
-      const days = i - 1 === start ? DAY_SHORT[start] : `${DAY_SHORT[start]}–${DAY_SHORT[i - 1]}`;
-      lines.push(`${days}: ${dayText(hours[start])}`);
-      start = i;
-    }
-  }
-  return lines;
+// Older saves have no option: the closest fixed one if the days and times match it, otherwise custom.
+export function scheduleFromHours(hours: DayHours[]): string {
+  const open = hours.filter((h) => h.open);
+  const same = open.every((h) => h.allDay === open[0]?.allDay && h.opensAt === open[0]?.opensAt && h.closesAt === open[0]?.closesAt && !h.secondShift);
+  if (!open.length || !same) return "custom";
+  const match = OPENING_SCHEDULES.find((s) => s.days && Boolean(s.allDay) === open[0].allDay && s.days.every((d, i) => (d === 1) === hours[i].open));
+  return match?.code ?? "custom";
+}
+
+// The page's opening-hours text: the open days only for Custom ("Sun, Mon, Wed"), the choice's own words otherwise.
+export function openingText(code: string, hours: DayHours[]): string {
+  if (code !== "custom") return OPENING_SCHEDULES.find((s) => s.code === code)?.hint ?? "";
+  if (hours.every((h) => h.open)) return "Every day";
+  return [6, 0, 1, 2, 3, 4, 5].filter((i) => hours[i]?.open).map((i) => DAY_SHORT[i]).join(", ");
+}
+
+// The product list's checks; the Products step requires at least one, the extra details do not.
+export function validateProducts(products: Optional["products"], required = false): Errors {
+  const e: Errors = {};
+  // Businesses that sell products list at least one, as with services.
+  if (required && !products.some((p) => p.name.trim())) e.products = "Add at least one product.";
+  const o = { products };
+  if (o.products.length > LIMITS.productsMax) e.products = `Add up to ${LIMITS.productsMax} products.`;
+  o.products.forEach((p, i) => {
+    if (!p.name.trim()) e[`products.${i}.name`] = "Enter a product name.";
+    if (p.price.trim() && !validPrice(p.price)) e[`products.${i}.price`] = "Enter a valid price.";
+  });
+  return e;
 }
 
 export const sellsProducts =(m: FormOne["businessModel"]) => m === "products" || m === "both";
@@ -194,7 +225,6 @@ export function phoneDigits(v: string): string | null {
   return /^[1-9]\d{9}$/.test(d) ? d : null;
 }
 const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-const TIME_RE = /^\d{2}:\d{2}$/;
 const positive = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= LIMITS.kmMax;
 const validPrice = (v: string) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= LIMITS.priceMax;
 
@@ -271,6 +301,7 @@ export function validateStep(step: StepId, f: FormOne): Errors {
       if (f.serviceModes.length === 0) e.serviceModes = "Choose where your services happen.";
       if (f.serviceModes.includes("home_visit") && !positive(f.serviceAreaKm)) e.serviceAreaKm = `Enter how far you'll travel to a customer's home, up to ${LIMITS.kmMax} km.`;
       if (!f.services.some((s) => s.name.trim())) e.services = "Add at least one service.";
+      else if (f.services.filter((s) => s.name.trim()).length > LIMITS.servicesMax) e.services = `Add up to ${LIMITS.servicesMax} services.`;
       f.services.forEach((s, i) => {
         if (!s.name.trim()) return;
         if (s.priceType !== "on_request" && !validPrice(s.price)) e[`services.${i}.price`] = "Enter a valid price, or choose On request.";
@@ -295,13 +326,7 @@ export function validateStep(step: StepId, f: FormOne): Errors {
   }
 
   if (step === 5) {
-    f.hours.forEach((h, i) => {
-      if (!h.open || h.allDay) return;
-      const bad = (a: string, b: string) => !TIME_RE.test(a) || !TIME_RE.test(b) || b <= a;
-      if (bad(h.opensAt, h.closesAt) || (h.secondShift && (bad(h.opens2, h.closes2) || h.opens2 < h.closesAt))) {
-        e[`hours.${i}`] = "Check the times: each closing time must be after its opening time.";
-      }
-    });
+    if (!f.hours.some((h) => h.open)) e.hours = "Choose at least one day.";
   }
 
   if (step === 6) {
@@ -319,10 +344,7 @@ export function validateOptional(o: Optional): Errors {
     e.establishedYear = `Enter a year between 1900 and ${new Date().getFullYear()}.`;
   }
   if (o.socialUrl.trim() && !/^https?:\/\/\S+\.\S+/.test(o.socialUrl.trim())) e.socialUrl = "Enter a full link starting with https://";
-  o.products.forEach((p, i) => {
-    if (!p.name.trim()) e[`products.${i}.name`] = "Enter a product name.";
-    if (p.price.trim() && !validPrice(p.price)) e[`products.${i}.price`] = "Enter a valid price.";
-  });
+  Object.assign(e, validateProducts(o.products));
   o.holidays.forEach((h, i) => {
     if (!h.date) e[`holidays.${i}`] = "Choose a date.";
     else if (!h.closed && (!h.opensAt || !h.closesAt || h.closesAt <= h.opensAt)) e[`holidays.${i}`] = "Closing time must be after opening time.";
@@ -334,6 +356,15 @@ export function validateOptional(o: Optional): Errors {
 export function imageProblem(file: File): string | null {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return "Choose a JPEG, PNG or WebP image. iPhone HEIC photos need converting first.";
   if (file.size > LIMITS.fileMaxBytes) return "Choose an image under 10 MB.";
+  return null;
+}
+
+// Gallery items: a photo as above (10 MB), or a video the app can also show (50 MB, the storage limit).
+export const GALLERY_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+export function galleryProblem(file: File): string | null {
+  if (!file.type.startsWith("video/")) return imageProblem(file);
+  if (!GALLERY_VIDEO_TYPES.includes(file.type)) return "Choose an MP4, MOV or WebM video.";
+  if (file.size > LIMITS.videoMaxBytes) return "Choose a video under 50 MB.";
   return null;
 }
 

@@ -5,8 +5,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { throwApiError } from "@/lib/api-contract";
 import {
   businessReviewSchema,
+  nameChangesResponseSchema,
   reviewQueueResponseSchema,
   unlockedOwnerNameSchema,
+  type ChangeEmailRequest,
+  type CloseBusinessRequest,
+  type PublicOwnerNameRequest,
   type ChangeRequestDecision,
   type DocumentDecisionRequest,
   type ReviewDecisionRequest,
@@ -80,6 +84,53 @@ export function useDecideChangeRequest() {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: ({ requestId, input }: { requestId: string; input: ChangeRequestDecision }) => post(`${BASE}/change-requests/${requestId}`, input),
+    onSuccess: refresh,
+  });
+}
+
+// The directory, the review and the queue all show the email, so the shared refresh updates every one.
+export function useChangeBusinessEmail(businessId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (input: ChangeEmailRequest) => post(`/api/v1/admin/businesses/${businessId}/email`, input),
+    onSuccess: refresh,
+  });
+}
+
+export function useCloseBusiness(businessId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (input: CloseBusinessRequest) => post(`/api/v1/admin/businesses/${businessId}/close`, input),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetPublicOwnerName(businessId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (input: PublicOwnerNameRequest) => post(`/api/v1/admin/businesses/${businessId}/owner-public-name`, input),
+    onSuccess: refresh,
+  });
+}
+
+// Kept fresh while staff work, so a name sent in a minute ago shows up on its own.
+export function useNameChanges() {
+  return useQuery({
+    queryKey: ["business-review", "name-changes"],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/name-changes`, { cache: "no-store" });
+      if (!res.ok) await throwApiError(res);
+      return nameChangesResponseSchema.parse(await res.json());
+    },
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useDecideNameChange() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ requestId, input }: { requestId: string; input: ChangeRequestDecision }) => post(`${BASE}/name-changes/${requestId}`, input),
     onSuccess: refresh,
   });
 }

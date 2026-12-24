@@ -145,7 +145,9 @@ describe("buildLocationBreakdown", () => {
       { state: "Kerala", count: 1 },
     ]);
     // Only the GPS-placed account gets a district; the typed "TN" one stays state-level.
-    expect(result.byDistrict).toEqual([{ state: "Tamil Nadu", district: "Coimbatore", count: 1 }]);
+    expect(result.byDistrict).toEqual([
+      { state: "Tamil Nadu", district: "Coimbatore", count: 1, cities: [{ city: "Coimbatore", count: 1 }] },
+    ]);
     // Colombo is abroad, so it is not listed as a city on an India card.
     expect(result.byCity).toEqual([{ city: "Coimbatore", state: "Tamil Nadu", count: 2 }]);
   });
@@ -161,7 +163,30 @@ describe("buildLocationBreakdown", () => {
       NOW,
     );
     expect(result).toMatchObject({ located: 2, fromCoordinates: 2 });
-    expect(result.byDistrict).toEqual([{ state: "Tamil Nadu", district: "Coimbatore", count: 2 }]);
+    expect(result.byDistrict).toEqual([{ state: "Tamil Nadu", district: "Coimbatore", count: 2, cities: [] }]);
+  });
+
+  it("lists the city names written inside each district, largest first, three at most", async () => {
+    const towns = ["Coimbatore", "Coimbatore", "Coimbatore", "Seerapalayam", "Seerapalayam", "Perur", "Sulur", null];
+    const accounts = towns.map((_, i) => ({ id: `p${i}`, deleted_at: null }));
+    const result = await buildLocationBreakdown(
+      accounts,
+      towns.map((city, i) => profile(`p${i}`, { latitude: 11.0168, longitude: 76.9558, city })),
+      NOW,
+    );
+    // Eight in the district: three names listed; Sulur and the one with no city are the remainder.
+    expect(result.byDistrict).toEqual([
+      {
+        state: "Tamil Nadu",
+        district: "Coimbatore",
+        count: 8,
+        cities: [
+          { city: "Coimbatore", count: 3 },
+          { city: "Seerapalayam", count: 2 },
+          { city: "Perur", count: 1 },
+        ],
+      },
+    ]);
   });
 
   it("keeps same-named cities in different states apart and caps the list", async () => {

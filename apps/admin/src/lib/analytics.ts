@@ -89,6 +89,31 @@ const TABLES = {
 
 type TableRef = { schema: string; table: string; createdColumn?: string };
 
+const PAGE_SIZE = 1000;
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+// PostgREST caps each response at max-rows (1000 by default), so page until a short page.
+async function readAllRows<T>(
+  supabase: AdminClient,
+  ref: TableRef,
+  columns: string,
+  orderBy: string,
+  equals?: [column: string, value: string],
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const base = supabase.schema(ref.schema).from(ref.table).select(columns);
+    const { data, error } = await (equals ? base.eq(equals[0], equals[1]) : base)
+      .order(orderBy, { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error(`${ref.schema}.${ref.table}: ${error.message}`);
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
 /** The column a trend measures. Defaults to the near-universal `created_at`. */
 function createdColumn(ref: TableRef): string {
   return ref.createdColumn ?? "created_at";
@@ -227,16 +252,13 @@ export async function fetchAnalyticsSummary(
    * SELECT on it — see createReferenceClient).
    */
   const speciesBreakdown = async () => {
-    // TODO(pre-launch scale): fine while pet counts are small; replace with a
-    // grouped SQL function once row counts warrant it.
-    const [petsRes, speciesRes] = await Promise.all([
-      fromRef(TABLES.pets).select("species_id").eq("status", "active").range(0, 49_999),
+    const [petRows, speciesRes] = await Promise.all([
+      readAllRows<{ species_id: string | null }>(supabase, TABLES.pets, "species_id", "id", ["status", "active"]),
       createReferenceClient()
         .schema(TABLES.species.schema)
         .from(TABLES.species.table)
         .select("id,name"),
     ]);
-    if (petsRes.error) throw new Error(`${TABLES.pets.table}: ${petsRes.error.message}`);
     if (speciesRes.error) throw new Error(`${TABLES.species.table}: ${speciesRes.error.message}`);
 
     const names = new Map<string, string>();
@@ -245,7 +267,7 @@ export async function fetchAnalyticsSummary(
     }
 
     const counts = new Map<string, number>();
-    for (const row of (petsRes.data ?? []) as { species_id: string | null }[]) {
+    for (const row of petRows) {
       const species = (row.species_id && names.get(row.species_id)) || "Unknown";
       counts.set(species, (counts.get(species) ?? 0) + 1);
     }
@@ -262,15 +284,16 @@ export async function fetchAnalyticsSummary(
     // Encrypted data on: date_of_birth is never read; peopleByAgeGroup fills the chart instead.
     if (encrypted) return empty;
     try {
-      const [accountsRes, profilesRes] = await Promise.all([
-        fromRef(TABLES.users).select("id,deleted_at").range(0, 49_999),
-        fromRef(TABLES.profiles).select("account_id,date_of_birth").range(0, 49_999),
+      const [accounts, profiles] = await Promise.all([
+        readAllRows<{ id: string; deleted_at: string | null }>(supabase, TABLES.users, "id,deleted_at", "id"),
+        readAllRows<{ account_id: string; date_of_birth: string | null }>(
+          supabase,
+          TABLES.profiles,
+          "account_id,date_of_birth",
+          "account_id",
+        ),
       ]);
-      if (accountsRes.error || profilesRes.error) return empty;
-      const dobs = personDobs(
-        (accountsRes.data ?? []) as { id: string; deleted_at: string | null }[],
-        (profilesRes.data ?? []) as { account_id: string; date_of_birth: string | null }[],
-      );
+      const dobs = personDobs(accounts, profiles);
       return countByBucket(PERSON_AGE_BUCKETS, dobs, personAgeBucket);
     } catch {
       return empty;
@@ -282,15 +305,11 @@ export async function fetchAnalyticsSummary(
     if (!encrypted) return undefined;
     const empty = countByBirthGroup([], []);
     try {
-      const [accountsRes, profilesRes] = await Promise.all([
-        fromRef(TABLES.users).select("id,deleted_at").range(0, 49_999),
-        fromRef(TABLES.profiles).select("account_id,is_18_plus,birth_year_group").range(0, 49_999),
+      const [accounts, profiles] = await Promise.all([
+        readAllRows<{ id: string; deleted_at: string | null }>(supabase, TABLES.users, "id,deleted_at", "id"),
+        readAllRows<AgeGroupProfile>(supabase, TABLES.profiles, "account_id,is_18_plus,birth_year_group", "account_id"),
       ]);
-      if (accountsRes.error || profilesRes.error) return empty;
-      return countByBirthGroup(
-        (accountsRes.data ?? []) as { id: string; deleted_at: string | null }[],
-        (profilesRes.data ?? []) as unknown as AgeGroupProfile[],
-      );
+      return countByBirthGroup(accounts, profiles);
     } catch {
       return empty;
     }
@@ -317,38 +336,38 @@ export async function fetchAnalyticsSummary(
     };
 
     try {
-      const [aiRows, reportRows, accountRows, deviceRows, settingRows, petOwnerRows] =
+      const [aiRows, reportRows, accountRows, devices, settings, petOwners] =
         await Promise.all([
+        // The exact count gives the total; the one row returned is the oldest waiting item.
         fromRef(TABLES.aiDecisions)
-          .select("created_at")
+          .select("created_at", { count: "exact" })
           .eq("review_status", "pending")
           .order("created_at", { ascending: true })
-          .limit(1000),
+          .limit(1),
         fromRef(TABLES.reports)
-          .select("created_at")
+          .select("created_at", { count: "exact" })
           .eq("status", "pending")
           .order("created_at", { ascending: true })
-          .limit(1000),
+          .limit(1),
         fromRef(TABLES.users).select("id", { count: "exact", head: true }),
-        fromRef(TABLES.devices).select("account_id,platform,status"),
-          fromRef(TABLES.settings).select("account_id,push_notifications_enabled"),
-          // Owner ids, not a count: one account may hold up to 20 pets, so the
-          // pet total says nothing about how many PEOPLE added one.
-          fromRef(TABLES.pets).select("owner_account_id"),
+        readAllRows<{ account_id: string; platform: string | null; status: string | null }>(
+          supabase,
+          TABLES.devices,
+          "account_id,platform,status",
+          "account_id",
+        ),
+        readAllRows<{ account_id: string; push_notifications_enabled: boolean | null }>(
+          supabase,
+          TABLES.settings,
+          "account_id,push_notifications_enabled",
+          "account_id",
+        ),
+        // Owners of ACTIVE pets only: an account whose pets are all archived or deleted has no pet today.
+        readAllRows<{ owner_account_id: string | null }>(supabase, TABLES.pets, "owner_account_id", "id", ["status", "active"]),
         ]);
 
       const ai = (aiRows.data ?? []) as { created_at: string }[];
       const reports = (reportRows.data ?? []) as { created_at: string }[];
-      const devices = (deviceRows.data ?? []) as {
-        account_id: string;
-        platform: string | null;
-        status: string | null;
-      }[];
-      const settings = (settingRows.data ?? []) as {
-        account_id: string;
-        push_notifications_enabled: boolean | null;
-      }[];
-      const petOwners = (petOwnerRows.data ?? []) as { owner_account_id: string | null }[];
 
       // The single oldest unreviewed item of either kind — a count says how
       // much work there is, this says whether any of it has been forgotten.
@@ -367,8 +386,8 @@ export async function fetchAnalyticsSummary(
       );
 
       return {
-        aiQueue: ai.length,
-        openReports: reports.length,
+        aiQueue: aiRows.count ?? ai.length,
+        openReports: reportRows.count ?? reports.length,
         oldestWaitingHours:
           oldest === undefined ? null : Math.round((Date.now() - oldest) / 36e5),
         reachableAccounts: reachable.size,
@@ -523,8 +542,6 @@ export async function fetchAnalyticsTimeseries(
   }
 }
 
-const LOCATION_PAGE_SIZE = 1000;
-
 /** Where accounts are, by state and city; coordinates are read and resolved here, never returned. */
 export async function fetchLocationBreakdown(): Promise<AnalyticsResult<LocationBreakdown>> {
   if (!isSupabaseConfigured()) {
@@ -533,27 +550,10 @@ export async function fetchLocationBreakdown(): Promise<AnalyticsResult<Location
 
   const supabase = createAdminClient();
 
-  // PostgREST caps each response at max-rows (1000 by default), so page until a short page.
-  const readAll = async <T>(ref: TableRef, columns: string, orderBy: string): Promise<T[]> => {
-    const rows: T[] = [];
-    for (let offset = 0; ; offset += LOCATION_PAGE_SIZE) {
-      const { data, error } = await supabase
-        .schema(ref.schema)
-        .from(ref.table)
-        .select(columns)
-        .order(orderBy, { ascending: true })
-        .range(offset, offset + LOCATION_PAGE_SIZE - 1);
-      if (error) throw new Error(`${ref.schema}.${ref.table}: ${error.message}`);
-      const page = (data ?? []) as T[];
-      rows.push(...page);
-      if (page.length < LOCATION_PAGE_SIZE) return rows;
-    }
-  };
-
   try {
     const [accounts, profiles] = await Promise.all([
-      readAll<LocationAccountRow>(TABLES.users, "id,deleted_at", "id"),
-      readAll<LocationProfileRow>(TABLES.profiles, profileLocationColumns(), "account_id"),
+      readAllRows<LocationAccountRow>(supabase, TABLES.users, "id,deleted_at", "id"),
+      readAllRows<LocationProfileRow>(supabase, TABLES.profiles, profileLocationColumns(), "account_id"),
     ]);
     return { ok: true, data: await buildLocationBreakdown(accounts, profiles) };
   } catch (error) {

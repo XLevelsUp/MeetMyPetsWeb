@@ -220,7 +220,14 @@ export function CategoryChart({
                 <BarChart data={rows} margin={{ left: -20, right: 4, top: 20 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} height={40} tick={<WrappedTick />} />
-                  <YAxis tickLine={false} axisLine={false} allowDecimals={false} width={52} />
+                  {/* Headroom above the tallest bar so its two-line label never meets the top edge. */}
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                    width={52}
+                    domain={[0, (dataMax: number) => Math.max(1, Math.ceil(dataMax * 1.25))]}
+                  />
                   <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={64}>
                     {rows.map((r) => (

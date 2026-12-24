@@ -1,15 +1,19 @@
 "use client";
 
-import { ArrowLeft, Clock, ExternalLink, FileText, History, MapPin, ShieldCheck, Store, Tag, UserRound } from "lucide-react";
+import { PenLine, ArrowLeft, Clock, ExternalLink, FileText, History, MapPin, ShieldCheck, Store, Tag, UserRound } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
+import { BusinessTrustDialog } from "@/components/business-trust/business-trust-dialog";
 import { OwnerName, ReviewHistory } from "@/components/business-verification/review-pane";
 import { hoursByDay, humanize, price, safeLink, stoppedAt } from "@/components/businesses/business-format";
 import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
 import { SectionTitle } from "@/components/businesses/section-title";
+import { ChangeEmailButton } from "@/components/businesses/change-email-button";
+import { CloseBusinessButton } from "@/components/businesses/close-business-button";
 import { SuspendButton } from "@/components/businesses/suspend-button";
+import { TrustScoreBadge, TrustStatusBadge } from "@/components/trust/trust-badges";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { formatDate } from "@/components/users/users-format";
 import { Button } from "@/components/ui/button";
@@ -19,6 +23,8 @@ import { copy } from "@/config/admin";
 import { useBusinessReview } from "@/hooks/use-business-review";
 import { useBusinessDetail } from "@/hooks/use-businesses";
 import { withBusinessBack } from "@/lib/back-link";
+import { trustStatusFor } from "@/lib/trust-constants";
+import { openingText } from "@/lib/opening-schedule";
 import { cn } from "@/lib/utils";
 
 const text = copy.businesses;
@@ -35,11 +41,15 @@ const DOC_TONES: Record<string, string> = {
   rejected: "border-rejected/30 bg-rejected-soft text-rejected-fg",
 };
 
+// Text grows a step on wide screens, so cards stay readable without crowding phones.
+const BODY = "text-sm xl:text-[15px]";
+const META = "text-xs md:text-[13px]";
+
 function Field({ label, value, wide = false }: { label: string; value: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "flex flex-col gap-0.5 sm:col-span-2 lg:col-span-3" : "flex flex-col gap-0.5"}>
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="text-sm [overflow-wrap:anywhere]">{value || none}</dd>
+      <dd className={cn(BODY, "[overflow-wrap:anywhere]")}>{value || none}</dd>
     </div>
   );
 }
@@ -98,6 +108,7 @@ export function BusinessDetail({ id }: { id: string }) {
   const b = business.data;
   // Review data (closed businesses have none); it adds the legal name, documents and decision history.
   const review = reviewQuery.data ?? null;
+  const trust = trustStatusFor(b.trustScore);
   const reviewable = !b.closed && REVIEWABLE.has(b.status ?? "");
   const pageUrl = b.slug && text.pageBase ? `${text.pageBase}/${b.slug}` : null;
   const primary = safeColour(b.primaryColor);
@@ -160,7 +171,14 @@ export function BusinessDetail({ id }: { id: string }) {
                 <ExternalLink className="size-4" aria-hidden="true" />
               </Button>
             ) : null}
+            {!b.closed ? (
+              <Button variant="outline" size="sm" className="gap-2" render={<Link href={`/business-copy?id=${b.id}`} />}>
+                <PenLine className="size-4" aria-hidden="true" />
+                Edit page
+              </Button>
+            ) : null}
             {!b.closed ? <SuspendButton businessId={b.id} status={b.status} /> : null}
+            {!b.closed ? <CloseBusinessButton businessId={b.id} name={b.name} status={b.status} /> : null}
           </div>
         </div>
       </Card>
@@ -195,10 +213,22 @@ export function BusinessDetail({ id }: { id: string }) {
             />
             <Field label={t.fields.joined} value={formatDate(b.createdAt)} />
             <Field label={t.fields.updated} value={b.updatedAt ? formatDate(b.updatedAt) : null} />
+            {trust && b.trustScore !== null && b.status !== "draft" ? (
+              <Field
+                label={text.columns.trust}
+                value={
+                  <span className="flex flex-wrap items-center gap-2">
+                    <TrustScoreBadge score={b.trustScore} />
+                    <TrustStatusBadge status={trust} />
+                    <BusinessTrustDialog id={b.id} name={b.name} />
+                  </span>
+                }
+              />
+            ) : null}
             {b.status === "draft" ? <Field label={t.fields.step} value={stoppedAt(b.onboardingStep)} /> : null}
             {b.closedAt ? <Field label={t.fields.closed} value={formatDate(b.closedAt)} /> : null}
           </dl>
-          {b.description ? <p className="text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{b.description}</p> : null}
+          {b.description ? <p className={cn(BODY, "whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]")}>{b.description}</p> : null}
         </CardContent>
       </Card>
 
@@ -209,7 +239,15 @@ export function BusinessDetail({ id }: { id: string }) {
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label={t.fields.email} value={b.email} />
+              <Field
+                label={t.fields.email}
+                value={
+                  <span className="flex flex-col items-start gap-2">
+                    <span>{b.email || none}</span>
+                    {!b.closed ? <ChangeEmailButton businessId={b.id} current={b.email} /> : null}
+                  </span>
+                }
+              />
               <Field label={t.fields.phone} value={b.phone} />
               <Field label={t.fields.whatsapp} value={b.whatsapp} />
               <Field
@@ -230,10 +268,12 @@ export function BusinessDetail({ id }: { id: string }) {
           </CardHeader>
           <CardContent>
             {b.hours.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t.noHours}</p>
+              <p className={cn(BODY, "text-muted-foreground")}>{t.noHours}</p>
             ) : (
-              <dl className="flex flex-col divide-y text-sm">
-                {hoursByDay(b.hours).map(({ day, value, closed, today }) => (
+              <>
+              <p className="mb-2 px-2 font-medium">{openingText(b.openingSchedule, b.hours)}</p>
+              <dl className={cn("flex flex-col divide-y", BODY)}>
+                {hoursByDay(b.hours, b.openingSchedule).map(({ day, value, closed, today }) => (
                   <div key={day} className={cn("flex items-center justify-between gap-4 px-2 py-1.5", today && "rounded-md bg-amber-50 font-medium dark:bg-amber-950/30")}>
                     <dt className={today ? "text-foreground" : "text-muted-foreground"}>
                       {day}
@@ -247,6 +287,7 @@ export function BusinessDetail({ id }: { id: string }) {
                   </div>
                 ))}
               </dl>
+              </>
             )}
           </CardContent>
         </Card>
@@ -278,8 +319,8 @@ export function BusinessDetail({ id }: { id: string }) {
                 <ul className="flex flex-col divide-y">
                   {b.products.map((p, i) => (
                     <li key={i} className="flex items-center justify-between gap-4 py-2">
-                      <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{p.name}</span>
-                      <span className="flex shrink-0 items-center gap-2 text-sm tabular-nums text-muted-foreground">
+                      <span className={cn(BODY, "min-w-0 font-medium [overflow-wrap:anywhere]")}>{p.name}</span>
+                      <span className={cn(BODY, "flex shrink-0 items-center gap-2 tabular-nums text-muted-foreground")}>
                         {p.price !== null ? `₹${p.price.toLocaleString("en-IN")}` : null}
                         <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", p.inStock ? DOC_TONES.accepted : DOC_TONES.rejected)}>
                           {p.inStock ? t.inStock : t.outOfStock}
@@ -291,16 +332,16 @@ export function BusinessDetail({ id }: { id: string }) {
               </div>
             ) : null}
             {b.services.length === 0 ? (
-              b.productCategories.length === 0 && b.products.length === 0 ? <p className="text-sm text-muted-foreground">{t.noServices}</p> : null
+              b.productCategories.length === 0 && b.products.length === 0 ? <p className={cn(BODY, "text-muted-foreground")}>{t.noServices}</p> : null
             ) : (
               <ul className="flex flex-col divide-y">
                 {b.services.map((s, i) => (
                   <li key={i} className="flex items-start justify-between gap-4 py-2.5">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium [overflow-wrap:anywhere]">{s.name}</p>
-                      {s.note ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{s.note}</p> : null}
+                      <p className={cn(BODY, "font-medium [overflow-wrap:anywhere]")}>{s.name}</p>
+                      {s.note ? <p className={cn(META, "text-muted-foreground [overflow-wrap:anywhere]")}>{s.note}</p> : null}
                     </div>
-                    <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{price(s)}</span>
+                    <span className={cn(BODY, "shrink-0 tabular-nums text-muted-foreground")}>{price(s)}</span>
                   </li>
                 ))}
               </ul>
@@ -316,16 +357,16 @@ export function BusinessDetail({ id }: { id: string }) {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {b.documents.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t.noDocuments}</p>
+              <p className={cn(BODY, "text-muted-foreground")}>{t.noDocuments}</p>
             ) : (
               <ul className="flex flex-col divide-y">
                 {b.documents.map((d) => (
-                  <li key={d.id} className="flex items-center justify-between gap-4 py-2.5">
-                    <span className="inline-flex items-center gap-2 text-sm">
-                      <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2.5">
+                    <span className={cn(BODY, "inline-flex min-w-0 items-center gap-2")}>
+                      <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       {t.documentTypes[d.type ?? ""] ?? humanize(d.type) ?? none}
                     </span>
-                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className={cn(META, "flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground")}>
                       <span className={cn("rounded-full border px-2 py-0.5 font-medium", DOC_TONES[d.status ?? ""] ?? "border-border bg-muted text-muted-foreground")}>
                         {t.documentStatuses[d.status ?? ""] ?? humanize(d.status) ?? none}
                       </span>
@@ -335,7 +376,7 @@ export function BusinessDetail({ id }: { id: string }) {
                 ))}
               </ul>
             )}
-            <p className="text-xs text-muted-foreground">{t.reviewNote}</p>
+            <p className={cn(META, "text-muted-foreground")}>{t.reviewNote}</p>
           </CardContent>
         </Card>
       </div>
