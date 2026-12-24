@@ -5,6 +5,8 @@ const LIVE_URL = "https://spots.meetmypets.app";
 const ownUrl = (process.env.NEXT_PUBLIC_SITE_URL || LIVE_URL).replace(/\/+$/, "");
 // Only the live site asks search engines to list it; Staging and local copies stay out of search.
 export const listed = ownUrl === LIVE_URL;
+// Set only once the MeetMyPets app opens these links; empty keeps every button on this site's own chat page.
+const appChatBase = (process.env.NEXT_PUBLIC_APP_CHAT_URL ?? "").replace(/\/+$/, "");
 
 export const site = {
   name: "PetSpots",
@@ -18,7 +20,40 @@ export const site = {
   reportEmail: "hello@meetmypets.app",
   // MeetMyPets' WhatsApp, as on meetmypets.app: digits only, for wa.me links.
   whatsapp: "919047055888",
+  playStoreUrl: "https://play.google.com/store/apps/details?id=com.xlu.meetmypets",
+  // Empty until the iPhone app is in the App Store; until then iPhone visitors are offered WhatsApp and Call instead.
+  appStoreUrl: "",
+  appChat: { ready: Boolean(appChatBase), base: appChatBase },
 } as const;
+
+// What the visitor tapped, in the backend's start_business_chat p_context words; the name is at most 80 characters there.
+export const CHAT_TYPES = ["product", "service", "visit", "brand"] as const;
+export type ChatAbout = { type: (typeof CHAT_TYPES)[number]; name?: string };
+
+// The app's limits for a chat link.
+export const CHAT_MESSAGE_MAX = 400;
+const CHAT_NAME_MAX = 80;
+// Cuts to the limit without leaving half an emoji at the end.
+export const cutText = (text: string, max: number) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+
+function chatQuery(message: string, about?: ChatAbout): string {
+  const q = new URLSearchParams({ m: cutText(message, CHAT_MESSAGE_MAX) });
+  if (about) q.set("type", about.type);
+  if (about?.name?.trim()) q.set("name", cutText(about.name.trim(), CHAT_NAME_MAX));
+  // %20, not "+": some app link parsers keep a plus sign as typed.
+  return q.toString().replace(/\+/g, "%20");
+}
+
+// The MeetMyPets app link that opens a chat with this business, with the message typed in.
+export const appChatLink = (slug: string, message: string, about?: ChatAbout) => `${site.appChat.base}/${encodeURIComponent(slug)}?${chatQuery(message, about)}`;
+
+// Android: asks for the app by name, so it opens even when the phone hasn't verified our links; without the app it goes to Google Play.
+export const androidChatLink = (slug: string, message: string, about?: ChatAbout) =>
+  `${appChatLink(slug, message, about).replace(/^https?:/, "intent:")}#Intent;scheme=https;package=com.xlu.meetmypets;S.browser_fallback_url=${encodeURIComponent(site.playStoreUrl)};end`;
+
+// Where every enquiry button goes: straight into the app once it is ready, until then this site's chat page.
+export const chatHref = (slug: string, message: string, about?: ChatAbout) =>
+  site.appChat.ready ? appChatLink(slug, message, about) : `/${encodeURIComponent(slug)}/chat?${chatQuery(message, about)}`;
 
 export const copy = {
   nav: {

@@ -26,7 +26,7 @@ export function ShopProgress({ progress, name, className }: { progress: number; 
         style={{ clipPath: `inset(${100 - built}% 0 0 0)` }}
       />
       <div className="@container absolute top-[10.9%] left-[18.63%] flex h-[9.97%] w-[72.06%] items-center justify-center overflow-hidden px-[2%]">
-        <span key={shown} style={{ fontSize: signSize(shown || "Your shop") }} className={cn("shop-swap truncate font-heading leading-none font-semibold", built >= 89 ? (shown ? "text-[#0d1233]" : "text-[#646b7e]") : shown ? "text-white" : "text-white/70")}>
+        <span key={shown} style={{ fontSize: signSize(shown || "Your shop") }} className={cn("shop-swap truncate font-heading leading-none font-semibold", built >= 89 ? (shown ? "text-[#212738]" : "text-[#646b7e]") : shown ? "text-white" : "text-white/70")}>
           {shown || "Your shop"}
         </span>
       </div>

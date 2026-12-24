@@ -235,6 +235,7 @@ export function FileField({
   requirements,
   invalid,
   describedBy,
+  savedUrl = null,
 }: {
   id: string;
   kind: "image" | "document";
@@ -245,6 +246,8 @@ export function FileField({
   requirements: string;
   invalid?: boolean;
   describedBy?: string;
+  // A photo saved on an earlier visit: shown until a new file replaces it, so the owner knows it's kept.
+  savedUrl?: string | null;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -291,6 +294,21 @@ export function FileField({
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
+      ) : savedUrl ? (
+        <div className="flex items-center gap-3 rounded-2xl border bg-surface p-3 ring-1 ring-petspots/20">
+          {/* eslint-disable-next-line @next/next/no-img-element -- the saved photo lives in storage; next/image isn't set up for it */}
+          <img src={savedUrl} alt="" className="size-14 shrink-0 rounded-sm object-cover" />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+              <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+              Saved
+            </span>
+          </span>
+          <label className="inline-flex h-11 cursor-pointer items-center rounded-control px-3 text-sm font-semibold text-primary-text hover:bg-selected has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-text">
+            Replace
+            <input id={id} type="file" accept={accept} aria-describedby={describedBy} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+          </label>
+        </div>
       ) : (
         <label
           onDragOver={(e) => {
@@ -309,7 +327,7 @@ export function FileField({
             dragging && "border-primary-text bg-selected",
           )}
         >
-          <span className="mb-1 flex size-11 items-center justify-center rounded-full bg-surface text-primary-text shadow-[0_8px_18px_-10px_rgb(10_16_60/0.5)]">
+          <span className="mb-1 flex size-11 items-center justify-center rounded-full bg-surface text-primary-text shadow-[0_8px_18px_-10px_rgb(33_39_56/0.5)]">
             {kind === "image" ? <ImagePlus className="size-5" aria-hidden="true" /> : <Upload className="size-5" aria-hidden="true" />}
           </span>
           <span className="text-[15px] font-semibold text-ink">{dragging ? "Drop it here" : kind === "image" ? "Add photo" : "Upload file"}</span>

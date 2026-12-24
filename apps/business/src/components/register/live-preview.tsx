@@ -5,7 +5,8 @@ import { useEffect, useMemo } from "react";
 
 import { DefaultCover } from "@/components/default-cover";
 import { site } from "@/config/business";
-import { hoursSummary, readableOnLight, textOn, type FormFiles, type FormOne } from "@/lib/register/form-state";
+import { mediaUrl } from "@/lib/register/save";
+import { openingText, readableOnLight, scheduleFromHours, textOn, type FormFiles, type FormOne } from "@/lib/register/form-state";
 import { CATEGORIES } from "@/lib/register/options";
 
 const HOST = site.url.replace(/^https?:\/\//, "");
@@ -20,8 +21,10 @@ function useObjectUrl(file: File | null) {
 
 // A small copy of their future website that changes as they type: name, colours, photos, services, hours.
 function MiniSite({ f, files }: { f: FormOne; files: FormFiles }) {
-  const logo = useObjectUrl(files.logo);
-  const cover = useObjectUrl(files.cover);
+  // A newly picked file wins; otherwise the photo saved on an earlier visit.
+  const logo = useObjectUrl(files.logo) ?? mediaUrl(f.logoPath);
+  const cover = useObjectUrl(files.cover) ?? mediaUrl(f.coverPath);
+  const hero = useObjectUrl(files.hero) ?? mediaUrl(f.heroPath);
   const name = f.businessName.trim() || "Your business name";
   const initials = f.businessName.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "YB";
   const category = CATEGORIES.find((c) => c.code === f.primaryCategory)?.name;
@@ -50,6 +53,10 @@ function MiniSite({ f, files }: { f: FormOne; files: FormFiles }) {
         ) : (
           <DefaultCover primary={f.primaryColour} secondary={f.secondaryColour} className="absolute inset-0 -z-20 size-full" />
         )}
+        {hero ? (
+          // eslint-disable-next-line @next/next/no-img-element -- local preview of an unsaved file
+          <img src={hero} alt="" className="absolute top-3 right-3 bottom-3 aspect-[4/5] rounded-lg border-2 border-white object-cover shadow-md" />
+        ) : null}
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element -- local preview of an unsaved file
           <img src={logo} alt="" className="size-11 rounded-[10px] border-2 border-white bg-white object-cover" />
@@ -115,9 +122,9 @@ function MiniSite({ f, files }: { f: FormOne; files: FormFiles }) {
             style={{ backgroundColor: f.secondaryColour, color: textOn(f.secondaryColour) }}
           >
             <Clock className="size-3" aria-hidden="true" />
-            Open now
+            Opening hours
           </span>
-          <p className="text-[11px] text-ink-muted">{hoursSummary(f.hours).join(" · ")}</p>
+          <p className="text-[11px] text-ink-muted">{openingText(f.openingSchedule || scheduleFromHours(f.hours), f.hours)}</p>
         </div>
       </div>
     </div>

@@ -12,9 +12,9 @@ import { LIMITS } from "@/lib/register/options";
 export function StepAccount({ f, set, errors }: { f: FormOne; set: (patch: Partial<FormOne>) => void; errors: Errors }) {
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-      <section className="field-theme flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
+      <section className="field-theme flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(33_39_56/0.45)] ring-1 ring-line md:p-7">
         <h3 className="flex items-center gap-2.5 font-heading text-lg font-semibold text-ink md:text-xl">
-          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-base text-[#0d1233]">1</span>
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-base text-[#212738]">1</span>
           Verify your email
         </h3>
         {f.emailVerified ? (
@@ -40,15 +40,15 @@ export function StepAccount({ f, set, errors }: { f: FormOne; set: (patch: Parti
           displayName={f.displayName.trim() || f.ownerName.trim().split(/\s+/)[0] || ""}
           verified={f.emailVerified}
           // Another email is another account, so it must not keep writing to the first account's draft.
-          onEmailChange={(businessEmail) => set({ businessEmail, emailVerified: false, businessId: null, logoPath: null, coverPath: null })}
+          onEmailChange={(businessEmail) => set({ businessEmail, emailVerified: false, businessId: null, logoPath: null, coverPath: null, heroPath: null })}
           onVerified={() => set({ emailVerified: true })}
           error={errors.businessEmail}
         />
       </section>
 
-      <section className="field-theme flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(10_16_60/0.45)] ring-1 ring-line md:p-7">
+      <section className="field-theme flex flex-col gap-4 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(33_39_56/0.45)] ring-1 ring-line md:p-7">
         <h3 className="flex items-center gap-2.5 font-heading text-lg font-semibold text-ink md:text-xl">
-          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-base text-[#0d1233]">2</span>
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zest text-base text-[#212738]">2</span>
           About you
         </h3>
         <Field label="Owner's full name" required name="ownerName" error={errors.ownerName}>

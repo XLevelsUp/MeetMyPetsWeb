@@ -53,6 +53,8 @@ const nextConfig: NextConfig = {
   // npm-workspaces monorepo: the lockfile lives at the repo root, two levels up.
   outputFileTracingRoot: path.join(__dirname, "../.."),
   productionBrowserSourceMaps: false,
+  // Development only: lets a phone on the same Wi-Fi open the local site by its address.
+  allowedDevOrigins: ["192.168.*.*"],
 
   async headers() {
     return [

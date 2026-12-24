@@ -118,7 +118,34 @@ export const SERVICE_SUGGESTIONS: Partial<Record<CategoryCode, string[]>> = {
   cremation_memorial: ["Cremation"],
 };
 
-// Backend limits (business-backend.md §3.2, §4, §7).
+// The Opening Hours dropdown (business.businesses.opening_schedule), matching what the app saves for each choice (backend reply
+// 2026-12-22). `days` (Mon..Sun) fixes the open days and `times` what is saved for them; only Custom lets the owner pick the days.
+export type OpeningSchedule = { code: string; name: string; hint: string; days?: readonly number[]; allDay?: boolean; times?: readonly [string, string] };
+const ALL = [1, 1, 1, 1, 1, 1, 1] as const;
+export const OPENING_SCHEDULES: readonly OpeningSchedule[] = [
+  { code: "every_day", name: "Every Day", hint: "Monday to Sunday", days: ALL },
+  { code: "open_24_7", name: "Open 24/7", hint: "All day, every day", days: ALL, allDay: true },
+  { code: "weekdays", name: "Weekdays", hint: "Monday to Friday", days: [1, 1, 1, 1, 1, 0, 0] },
+  { code: "weekends", name: "Weekends", hint: "Saturday and Sunday", days: [0, 0, 0, 0, 0, 1, 1] },
+  { code: "mon_sat", name: "Mon–Sat", hint: "Monday to Saturday", days: [1, 1, 1, 1, 1, 1, 0] },
+  { code: "tue_sun", name: "Tue–Sun", hint: "Tuesday to Sunday", days: [0, 1, 1, 1, 1, 1, 1] },
+  { code: "mondays", name: "Mondays", hint: "Every Monday", days: [1, 0, 0, 0, 0, 0, 0] },
+  { code: "tuesdays", name: "Tuesdays", hint: "Every Tuesday", days: [0, 1, 0, 0, 0, 0, 0] },
+  { code: "wednesdays", name: "Wednesdays", hint: "Every Wednesday", days: [0, 0, 1, 0, 0, 0, 0] },
+  { code: "thursdays", name: "Thursdays", hint: "Every Thursday", days: [0, 0, 0, 1, 0, 0, 0] },
+  { code: "fridays", name: "Fridays", hint: "Every Friday", days: [0, 0, 0, 0, 1, 0, 0] },
+  { code: "saturdays", name: "Saturdays", hint: "Every Saturday", days: [0, 0, 0, 0, 0, 1, 0] },
+  { code: "sundays", name: "Sundays", hint: "Every Sunday", days: [0, 0, 0, 0, 0, 0, 1] },
+  { code: "alternate_days", name: "Alternate Days", hint: "Monday, Wednesday, Friday and Sunday", days: [1, 0, 1, 0, 1, 0, 1], times: ["09:00", "20:00"] },
+  { code: "mon_wed_fri", name: "Mon, Wed, Fri", hint: "Monday, Wednesday and Friday", days: [1, 0, 1, 0, 1, 0, 0] },
+  { code: "tue_thu_sat", name: "Tue, Thu, Sat", hint: "Tuesday, Thursday and Saturday", days: [0, 1, 0, 1, 0, 1, 0] },
+  { code: "mornings", name: "Mornings", hint: "Every day, 6 AM to 12 PM", days: ALL, times: ["06:00", "12:00"] },
+  { code: "evenings", name: "Evenings", hint: "Every day, 4 PM to 10 PM", days: ALL, times: ["16:00", "22:00"] },
+  { code: "by_appointment", name: "By Appointment", hint: "Advance booking required", days: ALL, times: ["09:00", "20:00"] },
+  { code: "custom", name: "Custom Schedule", hint: "Choose the days you're open" },
+];
+
+// Backend limits (business-backend.md §3.2, §4, §7). These are the built-in values; loadLimits() replaces the plan ones with the server's.
 export const LIMITS = {
   nameMax: 80,
   // Matches business.submit_for_review: required, at most 750 characters, no minimum.
@@ -126,14 +153,20 @@ export const LIMITS = {
   taglineMax: 60,
   serviceNameMax: 80,
   serviceNoteMax: 200,
+  // Free plan: 5 services and 5 products (a business offering both gets 10 in all); paid plans will raise these.
+  servicesMax: 5,
+  productsMax: 5,
+  galleryMax: 5,
   shortTextMax: 60,
   addressMax: 200,
   urlMax: 300,
   kmMax: 500,
   priceMax: 1_000_000,
   fileMaxBytes: 10 * 1024 * 1024,
+  // Gallery videos: the business-media bucket's own limit (50 MB), the same the app uses.
+  videoMaxBytes: 50 * 1024 * 1024,
   passwordMin: 8,
-} as const;
+};
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const DOCUMENT_TYPES = ["image/jpeg", "application/pdf"] as const;

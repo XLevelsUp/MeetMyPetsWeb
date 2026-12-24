@@ -1,5 +1,7 @@
 import { decryptText, documentAad, encryptFile, encryptText, fromBase64, importKey, ownerNameAad } from "@/lib/cipher";
-import { hasShop, isOnlineOnly, isVet, licencesNeeded, offersServices, phoneDigits, sellsProducts, type FormFiles, type FormOne, type Optional, type StepId } from "@/lib/register/form-state";
+import { hasShop, isOnlineOnly, isVet, licencesNeeded, offersServices, phoneDigits, sellsProducts, type FormFiles, type FormOne, type Optional, type StepId, applySchedule, scheduleFromHours } from "@/lib/register/form-state";
+import { pickedPhoto, type RowPhoto } from "@/lib/register/row-photos";
+import { LIMITS } from "@/lib/register/options";
 import { site } from "@/config/business";
 import { browserClient } from "@/lib/supabase/browser";
 
@@ -102,6 +104,18 @@ export async function saveAccountPhone(value: string): Promise<void> {
   await run(accounts.update({ phone_number_enc: locked, phone_number: null, phone_country_code: "+91" }).eq("id", k.accountId));
 }
 
+// The name pet parents see in the app; skipped when unchanged so a sent-in business doesn't file a needless review.
+export async function saveDisplayName(value: string): Promise<"saved" | "pending" | "unchanged"> {
+  const name = value.replace(/\s+/g, " ").trim().slice(0, 100);
+  if (!name) return "unchanged";
+  const k = await keys();
+  const identity = browserClient().schema("identity");
+  const { data } = await run(identity.from("accounts").select("display_name").eq("id", k.accountId).maybeSingle());
+  if ((data as { display_name: string | null } | null)?.display_name?.trim() === name) return "unchanged";
+  const { data: result } = await run(identity.rpc("set_my_display_name", { p_name: name }));
+  return result === "pending" ? "pending" : "saved";
+}
+
 export function forgetSession() {
   keyCache = null;
 }
@@ -133,6 +147,8 @@ async function saveVerification(businessId: string, f: FormOne, withGst: boolean
   await run(biz().from("verification").upsert(row, { onConflict: "business_id" }));
 }
 
+const PHOTO_NAMES = { logo: "logo", cover: "cover photo", hero: "main photo", gallery: "gallery photo", service: "service photo", product: "product photo" } as const;
+
 // Browsers can't show HEIC, so every image is redrawn and saved as WebP (PNG where the browser can't make WebP), §7.1.
 async function webImage(file: File, maxWidth: number): Promise<Blob> {
   try {
@@ -151,16 +167,18 @@ async function webImage(file: File, maxWidth: number): Promise<Blob> {
   return file;
 }
 
-async function uploadImage(businessId: string, kind: "logo" | "cover", file: File): Promise<string> {
-  const blob = await webImage(file, kind === "logo" ? 800 : 2000);
+async function uploadImage(businessId: string, kind: keyof typeof PHOTO_NAMES, file: File): Promise<string> {
+  const blob = await webImage(file, kind === "cover" ? 2000 : kind === "logo" ? 800 : 1200);
   const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
-  const path = `${businessId}/${kind}-${Date.now()}.${ext}`;
+  const path = `${businessId}/${kind}-${crypto.randomUUID()}.${ext}`;
   const { error } = await storage().from("business-media").upload(path, blob, { contentType: blob.type || "image/jpeg" });
-  if (error) throw new SaveError(`We couldn't upload your ${kind === "logo" ? "logo" : "cover photo"}. Try a JPEG or PNG under 10 MB.`);
+  if (error) throw new SaveError(`We couldn't upload your ${PHOTO_NAMES[kind]}. Try a JPEG or PNG under 10 MB.`);
   return path;
 }
 
+// A preview (nothing saved yet) keeps photos as data: text, which is already an address.
 export function mediaUrl(path: string | null): string | null {
+  if (path?.startsWith("data:image/") || /^https?:\/\//.test(path ?? "")) return path;
   return path ? storage().from("business-media").getPublicUrl(path).data.publicUrl : null;
 }
 
@@ -181,7 +199,7 @@ async function createDraft(f: FormOne, slug = f.slug): Promise<{ id: string; slu
   return data as { id: string; slug: string };
 }
 
-export type SavedDraft = { f: Partial<FormOne>; step: StepId; reason: string | null };
+export type SavedDraft = { f: Partial<FormOne>; o?: Optional; step: StepId; reason: string | null };
 
 // After the account step: continues the owner's unfinished business, or saves a new draft so our team can see who started.
 export async function startDraft(f: FormOne): Promise<SavedDraft & { resumed: boolean }> {
@@ -199,7 +217,26 @@ export async function saveOwner(businessId: string, f: FormOne): Promise<void> {
   ]);
 }
 
-export type Uploaded = { logo: File | null; cover: File | null };
+const uploadedRows = new Map<string, string>();
+
+// The row's stored photo, uploading a newly picked one first. Each picked file is uploaded once, even if saving is retried.
+async function rowPhoto(businessId: string, kind: "service" | "product", row: RowPhoto): Promise<string | null> {
+  const file = pickedPhoto(row.photoKey);
+  if (!file || !row.photoKey) return row.photoPath ?? null;
+  const done = uploadedRows.get(row.photoKey);
+  if (done?.startsWith(`${businessId}/`)) return done;
+  const path = await uploadImage(businessId, kind, file);
+  uploadedRows.set(row.photoKey, path);
+  return path;
+}
+
+async function withPhotos<T extends RowPhoto>(businessId: string, kind: "service" | "product", rows: T[]): Promise<T[]> {
+  const saved: T[] = [];
+  for (const row of rows) saved.push({ ...row, photoPath: await rowPhoto(businessId, kind, row), photoKey: undefined });
+  return saved;
+}
+
+export type Uploaded = { logo: File | null; cover: File | null; hero: File | null };
 
 // Saves one step; returns what changed in the form (draft id, final address, photo paths).
 export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploaded: Uploaded): Promise<Partial<FormOne>> {
@@ -256,6 +293,10 @@ export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploa
       values.cover_image_path = patch.coverPath = await uploadImage(businessId, "cover", files.cover);
       uploaded.cover = files.cover;
     }
+    if (files.hero && files.hero !== uploaded.hero) {
+      values.hero_photo_path = patch.heroPath = await uploadImage(businessId, "hero", files.hero);
+      uploaded.hero = files.hero;
+    }
     await update(values);
   }
 
@@ -279,11 +320,13 @@ export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploa
           }))
         : [],
     );
+    // Photos first: if an upload fails, the rows already saved stay as they are.
+    if (services) patch.services = await withPhotos(businessId, "service", f.services);
     await replaceRows(
       "services",
       businessId,
-      services
-        ? f.services
+      patch.services
+        ? patch.services
             .filter((s) => s.name.trim())
             .map((s, i) => ({
               business_id: businessId,
@@ -291,6 +334,7 @@ export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploa
               short_description: text(s.note),
               price_type: s.priceType,
               price: s.priceType === "on_request" ? null : Number(s.price),
+              photo_path: s.photoPath ?? null,
               sort_order: i,
             }))
         : [],
@@ -316,7 +360,7 @@ export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploa
 
   if (step === 5) {
     await replaceHours(businessId, f);
-    await update({});
+    await update({ opening_schedule: f.openingSchedule || scheduleFromHours(f.hours) });
   }
 
   if (step === 6) {
@@ -328,11 +372,10 @@ export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploa
 }
 
 async function replaceHours(businessId: string, f: FormOne) {
-  const rows = f.hours.flatMap((h, i) => {
+  const rows = applySchedule(f.openingSchedule || scheduleFromHours(f.hours), f.hours).flatMap((h, i) => {
     const timed = h.open && !h.allDay;
     const first = { business_id: businessId, day_of_week: i + 1, shift_no: 1, is_open: h.open, is_24_hours: h.open && h.allDay, opens_at: timed ? h.opensAt : null, closes_at: timed ? h.closesAt : null };
-    const second = timed && h.secondShift ? [{ business_id: businessId, day_of_week: i + 1, shift_no: 2, is_open: true, is_24_hours: false, opens_at: h.opens2, closes_at: h.closes2 }] : [];
-    return [first, ...second];
+    return [first];
   });
   await replaceRows("opening_hours", businessId, rows);
 }
@@ -387,9 +430,59 @@ export async function submitBusiness(f: FormOne, files: FormFiles): Promise<void
 }
 
 // Form 2: allowed any time (none of these are locked after submit, §1).
-export async function saveOptional(f: FormOne, o: Optional, files: FormFiles): Promise<void> {
+// The product list (name, price, in stock, photo), saved from the Products step and again with the extra details.
+export async function saveProducts(businessId: string, list: Optional["products"]): Promise<void> {
+  const products = await withPhotos(businessId, "product", list.filter((p) => p.name.trim()));
+  await replaceRows(
+    "products",
+    businessId,
+    products.map((p, i) => ({ business_id: businessId, name: p.name.trim(), price: num(p.price), in_stock: p.inStock, photo_path: p.photoPath ?? null, sort_order: i })),
+  );
+}
+
+// Videos go up as they are (no re-encoding in the browser); the name ending lets the page and the app play them.
+async function uploadVideo(businessId: string, file: File): Promise<string> {
+  const ext = file.type === "video/quicktime" ? "mov" : file.type === "video/webm" ? "webm" : "mp4";
+  const path = `${businessId}/gallery-${crypto.randomUUID()}.${ext}`;
+  const { error } = await storage().from("business-media").upload(path, file, { contentType: file.type });
+  if (!error) return path;
+  if (/mime|type/i.test(error.message ?? "")) throw new SaveError("Videos can't be uploaded from the website yet. Add them in the MeetMyPets app for now.");
+  throw new SaveError("We couldn't upload your video. Try an MP4 under 10 MB.");
+}
+
+// Brings the shared gallery (the app uses the same 5 places) in line with the form: removed photos go first to free places, then new ones are added.
+export async function saveGallery(businessId: string, list: Optional["gallery"]): Promise<Optional["gallery"]> {
+  const { data } = await run(biz().from("gallery_photos").select("id, photo_path").eq("business_id", businessId));
+  const saved = (data ?? []) as { id: string; photo_path: string }[];
+  const kept = new Set(list.map((g) => g.id).filter(Boolean));
+  const gone = saved.filter((g) => !kept.has(g.id)).map((g) => g.id);
+  if (gone.length > 0) await run(biz().from("gallery_photos").delete().in("id", gone));
+
+  const out: Optional["gallery"] = [];
+  for (const [i, g] of list.entries()) {
+    if (g.id) {
+      await run(biz().from("gallery_photos").update({ sort_order: i }).eq("id", g.id));
+      out.push({ ...g, photoKey: undefined });
+      continue;
+    }
+    const file = pickedPhoto(g.photoKey);
+    if (!file) continue;
+    const path = file.type.startsWith("video/") ? await uploadVideo(businessId, file) : await uploadImage(businessId, "gallery", file);
+    const { data: row, error } = await biz().from("gallery_photos").insert({ business_id: businessId, photo_path: path, sort_order: i }).select("id, moderation_status").single();
+    if (error) {
+      if (/gallery_full/.test(error.message ?? "")) throw new SaveError(`Your gallery already has ${LIMITS.galleryMax} photos. Remove one to add another.`);
+      throw friendly(error);
+    }
+    const r = row as { id: string; moderation_status: string | null };
+    out.push({ id: r.id, status: r.moderation_status, photoPath: path });
+  }
+  return out;
+}
+
+// Returns the gallery as saved (with ids), so a second save does not upload the same photos again.
+export async function saveOptional(f: FormOne, o: Optional, files: FormFiles): Promise<Optional["gallery"]> {
   const businessId = f.businessId;
-  if (!businessId) return;
+  if (!businessId) return o.gallery;
   await run(
     biz()
       .from("businesses")
@@ -404,11 +497,8 @@ export async function saveOptional(f: FormOne, o: Optional, files: FormFiles): P
       })
       .eq("id", businessId),
   );
-  await replaceRows(
-    "products",
-    businessId,
-    o.products.filter((p) => p.name.trim()).map((p, i) => ({ business_id: businessId, name: p.name.trim(), price: num(p.price), in_stock: p.inStock, sort_order: i })),
-  );
+  await saveProducts(businessId, o.products);
+  const gallery = await saveGallery(businessId, o.gallery);
   await replaceRows(
     "holiday_hours",
     businessId,
@@ -416,11 +506,25 @@ export async function saveOptional(f: FormOne, o: Optional, files: FormFiles): P
       .filter((h) => h.date)
       .map((h) => ({ business_id: businessId, date: h.date, is_closed: h.closed, opens_at: h.closed ? null : h.opensAt, closes_at: h.closed ? null : h.closesAt, note: text(h.note) })),
   );
-  if (f.hours.some((h) => h.secondShift)) await replaceHours(businessId, f);
   if (files.businessProof) await uploadDocument(businessId, "business_proof", files.businessProof);
+  return gallery;
 }
 
 type BusinessRow = Record<string, unknown> & { id: string; slug: string; onboarding_step: number | null };
+
+// True when the account signed in on this browser owns the business at this address; anyone else, or any failure, gets false.
+export async function ownsBusiness(slug: string): Promise<boolean> {
+  try {
+    const { data: session } = await browserClient().auth.getSession();
+    if (!session.session) return false;
+    const { data: accountId } = await run(biz().rpc("_my_account_id"));
+    if (!accountId) return false;
+    const { data } = await run(biz().from("businesses").select("id").eq("slug", slug).eq("owner_account_id", accountId).is("deleted_at", null).limit(1).maybeSingle());
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
 
 // Signed in again: the latest unfinished business (draft or changes needed), turned back into form answers.
 export async function loadMyDraft(): Promise<SavedDraft | null> {
@@ -441,13 +545,16 @@ export async function loadMyDraft(): Promise<SavedDraft | null> {
   if (!b) return null;
 
   const of = (table: string) => run(biz().from(table).select("*").eq("business_id", b.id)).then((r) => (r.data ?? []) as Record<string, unknown>[]);
-  const [cats, pets, prodCats, services, hours, verification] = await Promise.all([
+  const [cats, pets, prodCats, services, hours, verification, products, holidays, gallery] = await Promise.all([
     of("business_categories"),
     of("business_pet_types"),
     of("business_product_categories"),
     of("services"),
     of("opening_hours"),
     of("verification"),
+    of("products"),
+    of("holiday_hours"),
+    of("gallery_photos"),
   ]);
 
   const v = verification[0];
@@ -469,7 +576,7 @@ export async function loadMyDraft(): Promise<SavedDraft | null> {
   }
   const savedStep = Number(b.onboarding_step ?? 1);
   const step = (hours.length >= 7 && savedStep >= 5 ? 6 : Math.min(Math.max(savedStep, 1), 6)) as StepId;
-  return { f, step, reason: typeof b.status_reason === "string" ? b.status_reason : null };
+  return { f, o: rowToOptional(b, products, holidays, gallery), step, reason: typeof b.status_reason === "string" ? b.status_reason : null };
 }
 
 type Children = { cats: Record<string, unknown>[]; pets: Record<string, unknown>[]; prodCats: Record<string, unknown>[]; services: Record<string, unknown>[]; hours: Record<string, unknown>[] };
@@ -493,13 +600,33 @@ export function hoursFromRows(rows: Record<string, unknown>[]): FormOne["hours"]
   });
 }
 
+// The optional details, for the public page and for an owner who comes back (saving rewrites all of them, so they must be loaded).
+export function rowToOptional(b: Record<string, unknown>, products: Record<string, unknown>[], holidays: Record<string, unknown>[], gallery: Record<string, unknown>[] = []): Optional {
+  return {
+    tagline: str(b.tagline),
+    establishedYear: str(b.established_year),
+    socialUrl: str(b.social_media_url),
+    bookingModes: (b.booking_modes as string[] | null) ?? [],
+    topBrands: ((b.top_brands_stocked as string[] | null) ?? []).join(", "),
+    hideExactAddress: Boolean(b.hide_exact_address),
+    emergency: Boolean(b.emergency_available),
+    products: [...products]
+      .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
+      .map((p) => ({ name: str(p.name), price: str(p.price), inStock: p.in_stock !== false, photoPath: (p.photo_path as string | null) ?? null })),
+    holidays: holidays.map((h) => ({ date: str(h.date), closed: Boolean(h.is_closed), opensAt: hhmm(h.opens_at), closesAt: hhmm(h.closes_at), note: str(h.note) })),
+    gallery: [...gallery]
+      .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
+      .map((g) => ({ id: str(g.id), status: (g.moderation_status as string | null) ?? null, photoPath: (g.photo_path as string | null) ?? null })),
+  };
+}
+
 export function rowToForm(b: Record<string, unknown>, c: Children, L: Lookups): Partial<FormOne> {
   const catCodes = c.cats.map((r) => L.categories.byId.get(str(r.category_id))).filter(Boolean) as FormOne["categories"];
   const other = c.cats.find((r) => L.categories.byId.get(str(r.category_id)) === "other");
   const otherProd = c.prodCats.find((r) => L.productCategories.byId.get(str(r.product_category_id)) === "other");
   const services = [...c.services]
     .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
-    .map((s) => ({ name: str(s.name), note: str(s.short_description), priceType: str(s.price_type) as FormOne["services"][number]["priceType"], price: str(s.price) }));
+    .map((s) => ({ name: str(s.name), note: str(s.short_description), priceType: str(s.price_type) as FormOne["services"][number]["priceType"], price: str(s.price), photoPath: (s.photo_path as string | null) ?? null }));
   const slug = str(b.slug);
   const placeholder = TEMP_SLUG_RE.test(slug);
   return {
@@ -518,6 +645,7 @@ export function rowToForm(b: Record<string, unknown>, c: Children, L: Lookups): 
     secondaryColour: str(b.brand_secondary_color) || undefined,
     logoPath: (b.logo_path as string | null) ?? null,
     coverPath: (b.cover_image_path as string | null) ?? null,
+    heroPath: (b.hero_photo_path as string | null) ?? null,
     fulfilmentModes: (b.fulfilment_modes as string[] | null) ?? [],
     deliveryRadiusKm: str(b.delivery_radius_km),
     productCategories: c.prodCats.map((r) => L.productCategories.byId.get(str(r.product_category_id))).filter(Boolean) as string[],
@@ -534,6 +662,7 @@ export function rowToForm(b: Record<string, unknown>, c: Children, L: Lookups): 
     latitude: b.latitude === null || b.latitude === undefined ? null : Number(b.latitude),
     longitude: b.longitude === null || b.longitude === undefined ? null : Number(b.longitude),
     hours: c.hours.length > 0 ? hoursFromRows(c.hours) : undefined,
+    openingSchedule: typeof b.opening_schedule === "string" ? b.opening_schedule : c.hours.length > 0 ? scheduleFromHours(hoursFromRows(c.hours)) : undefined,
     phone: str(b.primary_phone),
     whatsappSameAsPhone: b.whatsapp_same_as_primary === null || b.whatsapp_same_as_primary === undefined ? true : Boolean(b.whatsapp_same_as_primary),
     whatsapp: b.whatsapp_same_as_primary ? "" : str(b.whatsapp_number),
