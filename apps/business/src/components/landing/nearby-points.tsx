@@ -39,12 +39,12 @@ export function NearbyPoints() {
             }}
             className={cn(
               "flex items-center gap-4 rounded-3xl p-3.5 pr-5 transition-[background-color,box-shadow,translate] duration-500 md:p-4",
-              on ? "translate-x-1 bg-surface shadow-[0_18px_40px_-24px_rgb(10_16_60/0.6)] ring-2 ring-petspots" : "bg-surface/60 ring-1 ring-line",
+              on ? "translate-x-1 bg-surface shadow-[0_18px_40px_-24px_rgb(33_39_56/0.6)] ring-2 ring-petspots" : "bg-surface/60 ring-1 ring-line",
             )}
           >
             <span className={cn("relative flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors duration-500", on ? "bg-petspots text-white" : "bg-[#eef0ff] text-petspots-text")}>
               <Icon className="size-6" aria-hidden="true" />
-              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-[#0d1233] text-[11px] font-bold text-white ring-2 ring-selected">{i + 1}</span>
+              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-[#212738] text-[11px] font-bold text-white ring-2 ring-selected">{i + 1}</span>
             </span>
             <span>
               <span className="block font-heading text-lg font-semibold text-ink md:text-xl">{point.title}</span>
