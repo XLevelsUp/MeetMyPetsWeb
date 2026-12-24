@@ -41,7 +41,7 @@ export function QuickActions() {
     <>
       <div
         className={cn(
-          "fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-18px_rgb(10_16_60/0.5)] backdrop-blur transition-transform duration-300 md:hidden",
+          "fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-18px_rgb(33_39_56/0.5)] backdrop-blur transition-transform duration-300 md:hidden",
           shown ? "translate-y-0" : "pointer-events-none translate-y-full",
         )}
         inert={!shown}
@@ -50,7 +50,7 @@ export function QuickActions() {
           {q.cta}
           <ArrowRight className="size-5" aria-hidden="true" />
         </Link>
-        <a href={chatHref} target="_blank" rel="noopener noreferrer" aria-label={q.chatLabel} className="flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-white px-3.5 text-base font-semibold text-[#0d1233] ring-1 ring-line">
+        <a href={chatHref} target="_blank" rel="noopener noreferrer" aria-label={q.chatLabel} className="flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-white px-3.5 text-base font-semibold text-[#212738] ring-1 ring-line">
           <WhatsAppMark className="size-7" />
           {q.chatBar}
         </a>

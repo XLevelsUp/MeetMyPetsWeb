@@ -27,7 +27,7 @@ function Place({ title, tilt, mark, children }: { title: string; tilt: string; m
         aria-hidden="true"
         className={cn("relative flex flex-1 flex-col rounded-[2rem] bg-white p-4 text-left text-[#212738] shadow-[0_30px_60px_-32px_rgb(60_40_0/0.7)] transition-[rotate,translate] duration-500 ease-[cubic-bezier(0.2,1.3,0.4,1)] group-hover:-translate-y-3 group-hover:rotate-0 lg:p-5", tilt)}
       >
-        <span className="absolute -top-6 -right-3 z-10 rotate-12 rounded-full bg-white p-1 shadow-[0_12px_24px_-10px_rgb(10_16_60/0.6)] transition-transform duration-500 group-hover:rotate-0">
+        <span className="absolute -top-6 -right-3 z-10 rotate-12 rounded-full bg-white p-1 shadow-[0_12px_24px_-10px_rgb(33_39_56/0.6)] transition-transform duration-500 group-hover:rotate-0">
           {mark("size-14 md:size-12 lg:size-14")}
         </span>
         {children}
@@ -60,7 +60,7 @@ export function SharePlaces() {
 
   return (
     <>
-      <p className="mx-auto mt-6 flex w-fit max-w-full items-center gap-3 rounded-[2rem] bg-[#0d1233] px-5 py-3.5 text-left font-heading text-[clamp(1rem,0.4rem+2.3vw,2rem)] leading-tight font-semibold text-white md:px-8 md:py-5">
+      <p className="mx-auto mt-6 flex w-fit max-w-full items-center gap-3 rounded-[2rem] bg-[#212738] px-5 py-3.5 text-left font-heading text-[clamp(1rem,0.4rem+2.3vw,2rem)] leading-tight font-semibold text-white md:px-8 md:py-5">
         <Link2 className="size-[1.1em] shrink-0 text-zest" aria-hidden="true" />
         <span className="min-w-0 break-words">
           {HOST}/<wbr />

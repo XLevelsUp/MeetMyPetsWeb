@@ -53,13 +53,13 @@ export function Compare() {
                 "relative flex flex-col rounded-[2rem] p-5 transition-[translate,box-shadow] duration-300 hover:-translate-y-1.5 md:p-6",
                 card.best
                   ? "order-first bg-petspots text-white shadow-[0_34px_70px_-30px_rgb(64_86_244/0.9)] md:order-none md:scale-[1.06] md:py-8"
-                  : "bg-surface ring-1 ring-line hover:shadow-[0_24px_50px_-30px_rgb(10_16_60/0.5)]",
+                  : "bg-surface ring-1 ring-line hover:shadow-[0_24px_50px_-30px_rgb(33_39_56/0.5)]",
               )}
             >
               {card.best ? (
                 <>
                   <Image data-pet src="/photos/puppy-tilt.webp" alt="" width={799} height={1193} sizes="90px" className="absolute -top-[4.6rem] right-6 h-24 w-auto" />
-                  <span className="absolute -top-3.5 left-6 rounded-full bg-zest px-3.5 py-1 text-sm font-bold text-[#0d1233] shadow-[0_8px_18px_-10px_rgb(10_16_60/0.7)]">{c.best}</span>
+                  <span className="absolute -top-3.5 left-6 rounded-full bg-zest px-3.5 py-1 text-sm font-bold text-[#212738] shadow-[0_8px_18px_-10px_rgb(33_39_56/0.7)]">{c.best}</span>
                 </>
               ) : null}
               <div className="flex items-center gap-3.5">

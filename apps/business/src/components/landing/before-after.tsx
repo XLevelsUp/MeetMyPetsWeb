@@ -23,7 +23,7 @@ export function BeforeAfter() {
         </p>
         <ul className="mt-6 flex flex-col gap-2.5 pr-[30%] sm:pr-[34%]">
           {p.messages.map((m) => (
-            <li key={m} className="rise max-w-full self-start rounded-2xl rounded-bl-sm bg-surface px-4 py-2.5 text-[15px] leading-snug text-ink shadow-[0_8px_20px_-14px_rgb(10_16_60/0.5)] ring-1 ring-line">
+            <li key={m} className="rise max-w-full self-start rounded-2xl rounded-bl-sm bg-surface px-4 py-2.5 text-[15px] leading-snug text-ink shadow-[0_8px_20px_-14px_rgb(33_39_56/0.5)] ring-1 ring-line">
               {m}
             </li>
           ))}

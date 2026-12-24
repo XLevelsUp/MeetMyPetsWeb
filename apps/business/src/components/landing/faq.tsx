@@ -47,7 +47,7 @@ export function Faq() {
               role="tabpanel"
               aria-labelledby={`faq-tab-${i}`}
               hidden={i !== picked}
-              className="faq-bubble relative rounded-[2rem] rounded-bl-md bg-surface p-6 text-left shadow-[0_24px_50px_-28px_rgb(10_16_60/0.55)] ring-1 ring-line md:p-8"
+              className="faq-bubble relative rounded-[2rem] rounded-bl-md bg-surface p-6 text-left shadow-[0_24px_50px_-28px_rgb(33_39_56/0.55)] ring-1 ring-line md:p-8"
             >
               <p className="font-heading text-xl font-semibold text-ink md:text-2xl">{item.q}</p>
               <p className="mt-3 text-lg text-ink-muted">{item.a}</p>
