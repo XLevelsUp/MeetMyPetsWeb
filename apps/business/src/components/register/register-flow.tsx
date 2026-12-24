@@ -23,7 +23,9 @@ import { Button, ButtonLink } from "@/components/ui";
 import { site } from "@/config/business";
 import { onSignedIn, PREVIEW_KEY, SAVING_CONNECTED, signedInEmail } from "@/lib/register/connection";
 import { withoutUndefined } from "@/lib/register/load-public";
-import { loadMyDraft, saveAccountPhone, SaveError, saveOptional, saveOwner, saveStep, startDraft, stepForMissing, submitBusiness, type Uploaded } from "@/lib/register/save";
+import { pickedPhoto, type RowPhoto } from "@/lib/register/row-photos";
+import { loadLimits } from "@/lib/register/limits";
+import { loadMyDraft, saveAccountPhone, saveDisplayName, SaveError, saveOptional, saveOwner, saveProducts, saveStep, startDraft, stepForMissing, submitBusiness, type Uploaded } from "@/lib/register/save";
 import {
   emptyFiles,
   emptyFormOne,
@@ -34,6 +36,7 @@ import {
   slugify,
   STEP_IDS,
   validateOptional,
+  validateProducts,
   validateStart,
   validateStep,
   type Errors,
@@ -53,7 +56,7 @@ const STEPS: { id: ViewId; title: string; lead: string; minutes: number }[] = [
   { id: 2, title: "Your brand", lead: "Photos and colours for your website.", minutes: 1 },
   { id: 3, title: "What you offer", lead: "Products, services and prices.", minutes: 2 },
   { id: 4, title: "Location", lead: "Where customers find you, and WhatsApp.", minutes: 1 },
-  { id: 5, title: "Opening hours", lead: "We've filled in common hours.", minutes: 1 },
+  { id: 5, title: "Opening hours", lead: "The days customers can visit or reach you.", minutes: 1 },
   { id: 6, title: "Documents", lead: "For your Verified badge.", minutes: 2 },
 ];
 
@@ -89,7 +92,7 @@ function cheerFor(step: StepId, slug: string): string | null {
     2: `Great start! Your address is ready: ${HOST}/${slug}`,
     3: "Looking good. Now tell pet owners what you offer.",
     4: "Halfway there! Where can customers find you?",
-    5: "Nice! We've filled in common hours for you.",
+    5: "Nice! Now tell customers when you're open.",
     6: "Last step! Then your website goes live."
   };
   return lines[step] ?? null;
@@ -137,6 +140,23 @@ function withSaved(prev: FormOne, saved: Partial<FormOne>): FormOne {
   if (!next.businessName) Object.assign(next, { businessName: prev.businessName, slug: prev.slug, slugEdited: prev.slugEdited });
   if (next.categories.length === 0) Object.assign(next, { categories: prev.categories, primaryCategory: prev.primaryCategory });
   return next;
+}
+
+// Saved optional details come back, unless the owner already typed some in this tab.
+function withSavedOptional(prev: Optional, saved: Optional): Optional {
+  return JSON.stringify(prev) === JSON.stringify(emptyOptional()) ? saved : prev;
+}
+
+// Preview only: photos picked for services or products, kept as small text copies.
+async function withPreviewPhotos<T extends RowPhoto>(rows: T[]): Promise<T[]> {
+  return Promise.all(
+    rows.map(async (row) => {
+      const file = pickedPhoto(row.photoKey);
+      // A video is too big to keep in the browser for the preview, so the preview page leaves it out.
+      if (file?.type.startsWith("video/")) return { ...row, photoKey: undefined, photoPath: null };
+      return { ...row, photoKey: undefined, photoPath: file ? await shrinkImage(file, 500) : (row.photoPath ?? null) };
+    }),
+  );
 }
 
 const subscribeNothing = () => () => {};
@@ -241,12 +261,24 @@ function Flow() {
   const [submitting, setSubmitting] = useState(false);
   // A short encouraging line after each Next.
   const [cheer, setCheer] = useState<string | null>(null);
+  // Set when the owner's new display name went to staff for approval (a sent-in business); shown on the next step.
+  const [namePending, setNamePending] = useState(false);
+  // Bumped when the server's limits differ from the built-in ones, so every counter and cap redraws.
+  const [, setLimitsVersion] = useState(0);
+  useEffect(() => {
+    if (!SAVING_CONNECTED) return;
+    let active = true;
+    loadLimits().then((changed) => active && changed && setLimitsVersion((v) => v + 1));
+    return () => {
+      active = false;
+    };
+  }, []);
   const [previewOpen, setPreviewOpen] = useState(false);
   const closePreview = useCallback(() => setPreviewOpen(false), []);
   // Saving to the database: Next is busy while a step saves; a failed save shows its message above the step.
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<{ message: string; missing: string[] } | null>(null);
-  const uploaded = useRef<Uploaded>({ logo: null, cover: null });
+  const uploaded = useRef<Uploaded>({ logo: null, cover: null, hero: null });
   // Step 1 (account: sign-in, owner, phone) comes first until it's complete; the stepper can reopen it later.
   const [onAccount, setOnAccount] = useState(() => Object.keys(validateStart(initial.f)).length > 0);
   const startDone = Object.keys(validateStart(f)).length === 0;
@@ -273,6 +305,7 @@ function Flow() {
         const draft = await loadMyDraft();
         if (!active || !draft) return;
         setF((prev) => ({ ...withSaved(prev, draft.f), businessEmail: email, emailVerified: true }));
+        if (draft.o) setO((prev) => withSavedOptional(prev, draft.o!));
         setStep(draft.step);
         if (draft.f.ownerName && draft.f.phone) setOnAccount(false);
         setCheer(welcomeBack(draft.reason));
@@ -295,7 +328,7 @@ function Flow() {
   const [touched, setTouched] = useState<string[]>([]);
   const touch = useCallback((name: string) => setTouched((prev) => (prev.includes(name) ? prev : [...prev, name])), []);
 
-  const allErrors: Errors = stage === "optional" ? validateOptional(o) : onAccount ? validateStart(f) : validateStep(step, f);
+  const allErrors: Errors = stage === "optional" ? validateOptional(o) : onAccount ? validateStart(f) : { ...validateStep(step, f), ...(step === 3 && sellsProducts(f.businessModel) ? validateProducts(o.products, true) : {}) };
   const errors: Errors = showErrors ? allErrors : Object.fromEntries(Object.entries(allErrors).filter(([k]) => stage === "form" && touched.includes(k)));
   const formContext = { touch, isOk: (name: string) => !(name in allErrors) };
 
@@ -311,6 +344,7 @@ function Flow() {
     setShowErrors(false);
     setTouched([]);
     setCheer(message);
+    setNamePending(false);
     setOnAccount(next === 0);
     if (next !== 0) setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -328,16 +362,19 @@ function Flow() {
     if (SAVING_CONNECTED) {
       // Best effort throughout: if the draft can't be saved this early, the next step creates it as usual.
       void saveAccountPhone(f.phone).catch(() => undefined);
+      // Same name the form shows: the typed display name, else the owner's first name.
+      const nameSaved = saveDisplayName(f.displayName.trim() || f.ownerName.trim().split(/\s+/)[0] || "").catch(() => "unchanged" as const);
       setSaving(true);
       try {
         let businessId = f.businessId;
         if (!businessId) {
           const draft = await startDraft(f);
           businessId = draft.f.businessId ?? null;
-          uploaded.current = { logo: null, cover: null };
+          uploaded.current = { logo: null, cover: null, hero: null };
           // The name and phone just typed win over the saved ones.
           setF((prev) => ({ ...withSaved(prev, draft.f), ownerName: prev.ownerName, phone: prev.phone }));
           if (draft.resumed) {
+            if (draft.o) setO((prev) => withSavedOptional(prev, draft.o!));
             to = draft.step;
             message = welcomeBack(draft.reason);
           }
@@ -348,6 +385,9 @@ function Flow() {
       } finally {
         setSaving(false);
       }
+      goTo(to, message);
+      if ((await nameSaved) === "pending") setNamePending(true);
+      return;
     }
     goTo(to, message);
   }
@@ -360,7 +400,8 @@ function Flow() {
   }
 
   async function next() {
-    if (Object.keys(validateStep(step, f)).length > 0) {
+    const productProblems = step === 3 && sellsProducts(f.businessModel) ? validateProducts(o.products, true) : {};
+    if (Object.keys(validateStep(step, f)).length > 0 || Object.keys(productProblems).length > 0) {
       setShowErrors(true);
       focusFirstError();
       return;
@@ -373,6 +414,8 @@ function Flow() {
         const patch = await saveStep(step, f, files, uploaded.current);
         set(patch);
         slug = patch.slug ?? slug;
+        const businessId = patch.businessId ?? f.businessId;
+        if (step === 3 && businessId && sellsProducts(f.businessModel)) await saveProducts(businessId, o.products);
       } catch (e) {
         failed(e);
         return;
@@ -392,7 +435,8 @@ function Flow() {
       return;
     }
     for (const s of STEP_IDS) {
-      if (Object.keys(validateStep(s, f)).length > 0) {
+      const productProblems = s === 3 && sellsProducts(f.businessModel) ? validateProducts(o.products, true) : {};
+      if (Object.keys(validateStep(s, f)).length > 0 || Object.keys(productProblems).length > 0) {
         if (s !== step) setStep(s);
         setShowErrors(true);
         focusFirstError();
@@ -435,7 +479,8 @@ function Flow() {
       if (!skip) {
         setSaving(true);
         try {
-          await saveOptional(f, o, files);
+          const gallery = await saveOptional(f, o, files);
+          setO((prev) => ({ ...prev, gallery }));
         } catch (e) {
           failed(e);
           return;
@@ -457,14 +502,15 @@ function Flow() {
     const media = {
       logo: files.logo ? await shrinkImage(files.logo, 320) : null,
       cover: files.cover ? await shrinkImage(files.cover, 1600) : null,
+      hero: files.hero ? await shrinkImage(files.hero, 900) : null,
     };
-    const preview = { f, o: skip ? emptyOptional() : o };
+    const preview = { f: { ...f, services: await withPreviewPhotos(f.services) }, o: skip ? emptyOptional() : { ...o, products: await withPreviewPhotos(o.products), gallery: await withPreviewPhotos(o.gallery) } };
     try {
       localStorage.setItem(PREVIEW_KEY, JSON.stringify({ ...preview, media }));
     } catch {
       // Photos too big for the browser's storage: keep the page without them.
       try {
-        localStorage.setItem(PREVIEW_KEY, JSON.stringify({ ...preview, media: { logo: null, cover: null } }));
+        localStorage.setItem(PREVIEW_KEY, JSON.stringify({ ...preview, media: { logo: null, cover: null, hero: null } }));
       } catch {
         // Without storage the preview website can't show the details; registration itself is unaffected.
       }
@@ -502,8 +548,6 @@ function Flow() {
         <OptionalDetails
           o={o}
           set={setOpt}
-          f={f}
-          setOne={set}
           files={files}
           setFile={setFile}
           errors={errors}
@@ -529,7 +573,7 @@ function Flow() {
   return (
     <div className={cn("mx-auto grid w-full max-w-6xl grid-cols-1 gap-10", !onAccount && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
       <div className="flex min-w-0 flex-col gap-6">
-      <header className="relative overflow-hidden rounded-[2rem] bg-[#0d1233] px-4 pt-4 pb-4 text-white shadow-[0_34px_70px_-30px_rgb(10_16_60/0.85)] ring-1 ring-white/10 md:px-7 md:pt-5 [&_:focus-visible]:outline-white">
+      <header className="relative overflow-hidden rounded-[2rem] bg-[#212738] px-4 pt-4 pb-4 text-white shadow-[0_34px_70px_-30px_rgb(33_39_56/0.85)] ring-1 ring-white/10 md:px-7 md:pt-5 [&_:focus-visible]:outline-white">
         <span aria-hidden="true" className="absolute -right-12 -bottom-20 size-64 rounded-full bg-petspots/35 blur-2xl" />
         <div className="relative grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 md:grid-cols-[5.5rem_minmax(0,1fr)] md:gap-6">
           <ShopProgress progress={(view + 1) / STEPS.length} name={f.businessName} />
@@ -572,7 +616,7 @@ function Flow() {
                     className={cn(
                       "relative flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold transition-all duration-300",
                       done && "cursor-pointer border-white bg-white text-[#2a3bc4] hover:scale-110 hover:shadow-md active:scale-95",
-                      current && "cursor-default border-zest bg-zest text-[#0d1233] ring-4 ring-white/30",
+                      current && "cursor-default border-zest bg-zest text-[#212738] ring-4 ring-white/30",
                       !done && !current && "cursor-not-allowed border-white/35 bg-transparent text-white/70",
                     )}
                   >
@@ -602,9 +646,18 @@ function Flow() {
       </header>
 
       {cheer ? (
-        <p role="status" className="relative -mt-2 ml-6 flex items-center gap-2 self-start rounded-2xl rounded-tl-sm bg-zest px-4 py-3 text-[15px] font-semibold break-words text-[#0d1233] shadow-[0_12px_26px_-16px_rgb(10_16_60/0.6)] motion-safe:animate-[step-in_300ms_ease-out] md:ml-10">
+        <p role="status" className="relative -mt-2 ml-6 flex items-center gap-2 self-start rounded-2xl rounded-tl-sm bg-zest px-4 py-3 text-[15px] font-semibold break-words text-[#212738] shadow-[0_12px_26px_-16px_rgb(33_39_56/0.6)] motion-safe:animate-[step-in_300ms_ease-out] md:ml-10">
           <PartyPopper className="size-5 shrink-0" aria-hidden="true" />
           {cheer}
+        </p>
+      ) : null}
+
+      {namePending ? (
+        <p role="status" className="flex items-start gap-2.5 rounded-2xl bg-surface px-4 py-3 text-[15px] text-ink ring-1 ring-line">
+          <Clock className="mt-0.5 size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+          <span>
+            <strong className="font-semibold">Your new name is waiting for review.</strong> Pet parents see your old name until our team approves it.
+          </span>
         </p>
       ) : null}
 
@@ -626,7 +679,7 @@ function Flow() {
       ) : null}
 
       <TouchContext.Provider value={formContext}>
-        {onAccount ? <StepAccount f={f} set={set} errors={errors} /> : <StepView f={f} set={set} files={files} setFile={setFile} errors={errors} />}
+        {onAccount ? <StepAccount f={f} set={set} errors={errors} /> : <StepView f={f} set={set} files={files} setFile={setFile} errors={errors} o={o} setOpt={setOpt} />}
       </TouchContext.Provider>
       </div>
 

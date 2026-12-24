@@ -1,8 +1,8 @@
-import { emptyFormOne, emptyOptional, type FormOne, type Optional } from "@/lib/register/form-state";
-import { loadLookups, mediaUrl, rowToForm } from "@/lib/register/save";
+import { emptyFormOne, type FormOne, type Optional } from "@/lib/register/form-state";
+import { loadLookups, mediaUrl, rowToForm, rowToOptional } from "@/lib/register/save";
 import { browserClient } from "@/lib/supabase/browser";
 
-export type PublicBusiness = { f: FormOne; o: Optional; media: { logo: string | null; cover: string | null }; verified: boolean };
+export type PublicBusiness = { f: FormOne; o: Optional; media: { logo: string | null; cover: string | null; hero: string | null }; verified: boolean; publicOwner: string | null; gstin: string | null };
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -19,7 +19,17 @@ export async function loadPublicBusiness(slug: string): Promise<PublicBusiness |
     const r = await biz.from(table).select("*").eq("business_id", id);
     return (r.data ?? []) as Row[];
   };
-  const [L, cats, pets, prodCats, services, hours, products, holidays] = await Promise.all([
+  // Visitors read the gallery through the backend's public call, which returns approved photos only.
+  const gallery = async () => {
+    const r = await biz.rpc("public_gallery_photos", { p_business_id: id, p_slug: slug });
+    return (Array.isArray(r.data) ? r.data : []) as Row[];
+  };
+  // Null when the call is missing (Production until the next app release) or fails; the choice is then worked out from the saved days.
+  const schedule = async () => {
+    const r = await biz.rpc("public_opening_schedule", { p_business_id: id });
+    return typeof r.data === "string" && r.data ? r.data : null;
+  };
+  const [L, cats, pets, prodCats, services, hours, products, holidays, photos, code] = await Promise.all([
     loadLookups(),
     of("business_categories"),
     of("business_pet_types"),
@@ -28,26 +38,26 @@ export async function loadPublicBusiness(slug: string): Promise<PublicBusiness |
     of("opening_hours"),
     of("products"),
     of("holiday_hours"),
+    gallery().catch(() => [] as Row[]),
+    schedule().catch(() => null),
   ]);
 
   const partial = rowToForm(b, { cats, pets, prodCats, services, hours }, L);
   const f = { ...emptyFormOne(), ...withoutUndefined(partial), businessEmail: str(b.email), emailVerified: true };
-  const o: Optional = {
-    ...emptyOptional(),
-    tagline: str(b.tagline),
-    establishedYear: str(b.established_year),
-    socialUrl: str(b.social_media_url),
-    bookingModes: (b.booking_modes as string[] | null) ?? [],
-    topBrands: ((b.top_brands_stocked as string[] | null) ?? []).join(", "),
-    hideExactAddress: Boolean(b.hide_exact_address),
-    emergency: Boolean(b.emergency_available),
-    products: [...products]
-      .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
-      .map((p) => ({ name: str(p.name), price: str(p.price), inStock: p.in_stock !== false })),
-    holidays: holidays.map((h) => ({ date: str(h.date), closed: Boolean(h.is_closed), opensAt: str(h.opens_at).slice(0, 5), closesAt: str(h.closes_at).slice(0, 5), note: str(h.note) })),
-  };
+  // Without saved days, f.hours holds the form's defaults, which must not be shown as this business's days.
+  const opening = code ?? partial.openingSchedule ?? "";
+  f.openingSchedule = opening === "custom" && hours.length === 0 ? "" : opening;
+  const o = rowToOptional(b, products, holidays, photos.map((g) => ({ ...g, moderation_status: "approved" })));
   const verified = b.is_verified === undefined ? Boolean(b.verified_at) : Boolean(b.is_verified);
-  return { f, o, media: { logo: mediaUrl(f.logoPath), cover: mediaUrl(f.coverPath) }, verified };
+  return {
+    f,
+    o,
+    media: { logo: mediaUrl(f.logoPath), cover: mediaUrl(f.coverPath), hero: mediaUrl(f.heroPath) },
+    verified,
+    // Both are null unless the business is verified; the backend decides, the page only shows them.
+    publicOwner: str(b.owner_name).trim() || null,
+    gstin: str(b.gstin).trim() || null,
+  };
 }
 
 export function withoutUndefined<T extends object>(value: T): Partial<T> {
