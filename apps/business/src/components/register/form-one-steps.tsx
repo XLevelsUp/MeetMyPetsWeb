@@ -120,7 +120,7 @@ function DistanceInput({
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+export function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="field-theme flex flex-col gap-6 rounded-[1.75rem] bg-surface p-5 shadow-[0_18px_44px_-30px_rgb(33_39_56/0.45)] ring-1 ring-line md:p-7">
       <legend className="sr-only">{title}</legend>
@@ -136,7 +136,37 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 // Step 1 — what the business is, its name and website address.
-export function StepBusiness({ f, set, errors }: StepProps) {
+export function StepBusiness(p: StepProps) {
+  return (
+    <BusinessFields {...p}>
+      <DescriptionField {...p} />
+    </BusinessFields>
+  );
+}
+
+export function DescriptionField({ f, set, errors }: StepProps) {
+  return (
+    <Field
+      label="About the business"
+      name="description" required error={errors.description}
+    >
+      {({ id, describedBy, invalid }) => (
+        <TextArea
+          id={id}
+          value={f.description}
+          max={LIMITS.descriptionMax}
+          maxLength={LIMITS.descriptionMax}
+          onChange={(e) => set({ description: e.target.value })}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+        />
+      )}
+    </Field>
+  );
+}
+
+// Name, address and categories; the edit page shows them without the description.
+export function BusinessFields({ f, set, errors, children }: StepProps & { children?: React.ReactNode }) {
   const picked = CATEGORIES.filter((c) => f.categories.includes(c.code));
   return (
     <div className="flex flex-col gap-6">
@@ -255,104 +285,104 @@ export function StepBusiness({ f, set, errors }: StepProps) {
           )}
         </Field>
 
-        <Field
-          label="About the business"
-         
-          name="description" required error={errors.description}
-        >
-          {({ id, describedBy, invalid }) => (
-            <TextArea
-              id={id}
-              value={f.description}
-              max={LIMITS.descriptionMax}
-              maxLength={LIMITS.descriptionMax}
-              onChange={(e) => set({ description: e.target.value })}
-              aria-describedby={describedBy}
-              aria-invalid={invalid}
-            />
-          )}
-        </Field>
+        {children}
       </Group>
     </div>
   );
 }
 
 // Step 2 — how the website looks. Colours come pre-filled; the rest is recommended.
-export function StepBrand({ f, set, files, setFile, errors }: StepProps) {
+export function StepBrand(p: StepProps) {
   return (
     <div className="flex flex-col gap-6">
       <Group title="Pets and photos">
-        <Field label="Pets you serve" optional>
-          {({ describedBy }) => (
-            <div className="flex flex-col gap-3">
-              <Toggle checked={f.allPets} onChange={(allPets) => set({ allPets, petTypes: allPets ? [] : f.petTypes })} label="All pets" />
-              {!f.allPets ? (
-                <ChoiceChips name="petTypes" options={PET_TYPES} value={f.petTypes} onChange={(petTypes) => set({ petTypes })} describedBy={describedBy} />
-              ) : null}
-            </div>
-          )}
-        </Field>
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <Field label="Logo" optional>
-            {({ id, describedBy }) => (
-              <FileField
-                id={id}
-                kind="image"
-                file={files.logo}
-                savedUrl={mediaUrl(f.logoPath)}
-                onChange={(file) => setFile("logo", file)}
-                check={imageProblem}
-                accept={IMAGE_ACCEPT}
-                requirements="JPEG, PNG or WebP · up to 10 MB"
-                describedBy={describedBy}
-              />
-            )}
-          </Field>
-          <Field label="Cover photo" optional>
-            {({ id, describedBy }) => (
-              <FileField
-                id={id}
-                kind="image"
-                file={files.cover}
-                savedUrl={mediaUrl(f.coverPath)}
-                onChange={(file) => setFile("cover", file)}
-                check={imageProblem}
-                accept={IMAGE_ACCEPT}
-                requirements="JPEG, PNG or WebP · up to 10 MB"
-                describedBy={describedBy}
-              />
-            )}
-          </Field>
-          <Field label="Main photo" optional>
-            {({ id, describedBy }) => (
-              <FileField
-                id={id}
-                kind="image"
-                file={files.hero}
-                savedUrl={mediaUrl(f.heroPath)}
-                onChange={(file) => setFile("hero", file)}
-                check={imageProblem}
-                accept={IMAGE_ACCEPT}
-                requirements="Tall photo · JPEG, PNG or WebP · up to 10 MB"
-                describedBy={describedBy}
-              />
-            )}
-          </Field>
-        </div>
-
+        <PetsField {...p} />
+        <PagePhotos {...p} />
       </Group>
 
-      <Group title="Brand colours">
-        <BrandColours
-          primary={f.primaryColour}
-          secondary={f.secondaryColour}
-          onChange={set}
-          businessName={f.businessName}
-          errors={{ primary: errors.primaryColour, secondary: errors.secondaryColour }}
-        />
-      </Group>
+      <ColourFields {...p} />
     </div>
+  );
+}
+
+export function PetsField({ f, set }: StepProps) {
+  return (
+    <Field label="Pets you serve" optional>
+      {({ describedBy }) => (
+        <div className="flex flex-col gap-3">
+          <Toggle checked={f.allPets} onChange={(allPets) => set({ allPets, petTypes: allPets ? [] : f.petTypes })} label="All pets" />
+          {!f.allPets ? (
+            <ChoiceChips name="petTypes" options={PET_TYPES} value={f.petTypes} onChange={(petTypes) => set({ petTypes })} describedBy={describedBy} />
+          ) : null}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+function PagePhotos({ f, files, setFile }: StepProps) {
+  return (
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <Field label="Logo" optional>
+        {({ id, describedBy }) => (
+          <FileField
+            id={id}
+            kind="image"
+            file={files.logo}
+            savedUrl={mediaUrl(f.logoPath)}
+            onChange={(file) => setFile("logo", file)}
+            check={imageProblem}
+            accept={IMAGE_ACCEPT}
+            requirements="JPEG, PNG or WebP · up to 10 MB"
+            describedBy={describedBy}
+          />
+        )}
+      </Field>
+      <Field label="Cover photo" optional>
+        {({ id, describedBy }) => (
+          <FileField
+            id={id}
+            kind="image"
+            file={files.cover}
+            savedUrl={mediaUrl(f.coverPath)}
+            onChange={(file) => setFile("cover", file)}
+            check={imageProblem}
+            accept={IMAGE_ACCEPT}
+            requirements="JPEG, PNG or WebP · up to 10 MB"
+            describedBy={describedBy}
+          />
+        )}
+      </Field>
+      <Field label="Main photo" optional>
+        {({ id, describedBy }) => (
+          <FileField
+            id={id}
+            kind="image"
+            file={files.hero}
+            savedUrl={mediaUrl(f.heroPath)}
+            onChange={(file) => setFile("hero", file)}
+            check={imageProblem}
+            accept={IMAGE_ACCEPT}
+            requirements="Tall photo · JPEG, PNG or WebP · up to 10 MB"
+            describedBy={describedBy}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}
+
+export function ColourFields({ f, set, errors }: StepProps) {
+  return (
+    <Group title="Brand colours">
+      <BrandColours
+        primary={f.primaryColour}
+        secondary={f.secondaryColour}
+        onChange={set}
+        businessName={f.businessName}
+        errors={{ primary: errors.primaryColour, secondary: errors.secondaryColour }}
+      />
+    </Group>
   );
 }
 
@@ -561,7 +591,34 @@ function CoordinateBoxes({ latitude, longitude, onApply }: { latitude: number | 
 }
 
 // Step 4 — where the business is.
-export function StepLocation({ f, set, errors }: StepProps) {
+export function StepLocation(p: StepProps) {
+  return (
+    <LocationFields {...p}>
+      <WhatsAppFields {...p} />
+    </LocationFields>
+  );
+}
+
+export function WhatsAppFields({ f, set, errors }: StepProps) {
+  return (
+    <Group title="WhatsApp">
+      <Toggle
+        checked={f.whatsappSameAsPhone}
+        onChange={(whatsappSameAsPhone) => set({ whatsappSameAsPhone })}
+        label="WhatsApp is the same as my phone"
+      />
+      {!f.whatsappSameAsPhone ? (
+        <Field label="WhatsApp number" optional name="whatsapp" error={errors.whatsapp}>
+          {({ id, describedBy, invalid }) => (
+            <TextInput id={id} type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} value={f.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
+          )}
+        </Field>
+      ) : null}
+    </Group>
+  );
+}
+
+export function LocationFields({ f, set, errors, children }: StepProps & { children?: React.ReactNode }) {
   const online = isOnlineOnly(f);
 
   const [locating, setLocating] = useState(false);
@@ -862,21 +919,7 @@ export function StepLocation({ f, set, errors }: StepProps) {
         ) : null}
       </Group>
 
-      <Group title="WhatsApp">
-        <Toggle
-          checked={f.whatsappSameAsPhone}
-          onChange={(whatsappSameAsPhone) => set({ whatsappSameAsPhone })}
-          label="WhatsApp is the same as my phone"
-         
-        />
-        {!f.whatsappSameAsPhone ? (
-          <Field label="WhatsApp number" optional name="whatsapp" error={errors.whatsapp}>
-            {({ id, describedBy, invalid }) => (
-              <TextInput id={id} type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} value={f.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid} />
-            )}
-          </Field>
-        ) : null}
-      </Group>
+      {children}
     </div>
   );
 }
