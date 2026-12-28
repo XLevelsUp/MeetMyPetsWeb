@@ -18,14 +18,14 @@ export class SaveError extends Error {
 
 type DbError = { code?: string; message?: string; details?: string | null };
 
-const biz = () => browserClient().schema("business");
+export const biz = () => browserClient().schema("business");
 const storage = () => browserClient().storage;
 
 const NO_SIGNAL = "We couldn't reach our server. Check your internet connection and try again.";
 const CONTACT = `If it keeps happening, email us at ${site.reportEmail}.`;
 
 // Each database error gets a message that says what really happened; the raw error goes to the browser console.
-function friendly(error: DbError): SaveError {
+export function friendly(error: DbError): SaveError {
   console.warn("Save failed:", error);
   const code = error.code ?? "";
   const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
@@ -40,7 +40,7 @@ function friendly(error: DbError): SaveError {
   return new SaveError(`Something went wrong on our side, and this step wasn't saved. Please try again. ${CONTACT}`);
 }
 
-async function run(query: PromiseLike<{ error: DbError | null; data?: unknown }>): Promise<{ data: unknown }> {
+export async function run(query: PromiseLike<{ error: DbError | null; data?: unknown }>): Promise<{ data: unknown }> {
   let result: { error: DbError | null; data?: unknown };
   try {
     result = await query;
@@ -78,7 +78,7 @@ type Keys = { accountId: string; key: CryptoKey };
 let keyCache: Promise<Keys> | null = null;
 
 // The owner's account key (§8), only kept in memory for this page.
-async function keys(): Promise<Keys> {
+export async function keys(): Promise<Keys> {
   keyCache ??= (async () => {
     const { data, error } = await browserClient().functions.invoke("keys-get", { body: {} });
     if (error || !data?.account_key || !data?.account_id) throw new SaveError("We couldn't prepare secure saving. Try again in a moment.");
@@ -120,11 +120,11 @@ export function forgetSession() {
   keyCache = null;
 }
 
-const num = (v: string) => (v.trim() === "" ? null : Number(v));
-const text = (v: string) => (v.trim() === "" ? null : v.trim());
+export const num = (v: string) => (v.trim() === "" ? null : Number(v));
+export const text = (v: string) => (v.trim() === "" ? null : v.trim());
 
 // "+91 98765 43210" / "098765 43210" / "9876543210" → "+919876543210".
-function phone(v: string): string | null {
+export function phone(v: string): string | null {
   const d = phoneDigits(v);
   return d ? `+91${d}` : null;
 }
@@ -132,7 +132,7 @@ function phone(v: string): string | null {
 // Our form has 6 steps; the database counts to 5, so step 6 is kept as 5 (resume checks the hours instead).
 const progress = (nextStep: number) => Math.min(nextStep, 5);
 
-async function replaceRows(table: string, businessId: string, rows: Record<string, unknown>[]) {
+export async function replaceRows(table: string, businessId: string, rows: Record<string, unknown>[]) {
   await run(biz().from(table).delete().eq("business_id", businessId));
   if (rows.length > 0) await run(biz().from(table).insert(rows));
 }
@@ -167,7 +167,7 @@ async function webImage(file: File, maxWidth: number): Promise<Blob> {
   return file;
 }
 
-async function uploadImage(businessId: string, kind: keyof typeof PHOTO_NAMES, file: File): Promise<string> {
+export async function uploadImage(businessId: string, kind: keyof typeof PHOTO_NAMES, file: File): Promise<string> {
   const blob = await webImage(file, kind === "cover" ? 2000 : kind === "logo" ? 800 : 1200);
   const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
   const path = `${businessId}/${kind}-${crypto.randomUUID()}.${ext}`;
@@ -230,7 +230,7 @@ async function rowPhoto(businessId: string, kind: "service" | "product", row: Ro
   return path;
 }
 
-async function withPhotos<T extends RowPhoto>(businessId: string, kind: "service" | "product", rows: T[]): Promise<T[]> {
+export async function withPhotos<T extends RowPhoto>(businessId: string, kind: "service" | "product", rows: T[]): Promise<T[]> {
   const saved: T[] = [];
   for (const row of rows) saved.push({ ...row, photoPath: await rowPhoto(businessId, kind, row), photoKey: undefined });
   return saved;
@@ -371,7 +371,7 @@ export async function saveStep(step: StepId, f: FormOne, files: FormFiles, uploa
   return patch;
 }
 
-async function replaceHours(businessId: string, f: FormOne) {
+export async function replaceHours(businessId: string, f: FormOne) {
   const rows = applySchedule(f.openingSchedule || scheduleFromHours(f.hours), f.hours).flatMap((h, i) => {
     const timed = h.open && !h.allDay;
     const first = { business_id: businessId, day_of_week: i + 1, shift_no: 1, is_open: h.open, is_24_hours: h.open && h.allDay, opens_at: timed ? h.opensAt : null, closes_at: timed ? h.closesAt : null };
@@ -450,12 +450,20 @@ async function uploadVideo(businessId: string, file: File): Promise<string> {
   throw new SaveError("We couldn't upload your video. Try an MP4 under 10 MB.");
 }
 
+const uploadedGallery = new Map<string, Optional["gallery"][number]>();
+
 // Brings the shared gallery (the app uses the same 5 places) in line with the form: removed photos go first to free places, then new ones are added.
-export async function saveGallery(businessId: string, list: Optional["gallery"]): Promise<Optional["gallery"]> {
+export async function saveGallery(businessId: string, picked: Optional["gallery"], known?: Set<string>): Promise<Optional["gallery"]> {
   const { data } = await run(biz().from("gallery_photos").select("id, photo_path").eq("business_id", businessId));
   const saved = (data ?? []) as { id: string; photo_path: string }[];
+  // A photo added just before a failed save is already there, so a retry must not add it twice.
+  const list = picked.map((g) => {
+    const done = g.photoKey ? uploadedGallery.get(g.photoKey) : undefined;
+    return done && saved.some((s) => s.id === done.id) ? done : g;
+  });
   const kept = new Set(list.map((g) => g.id).filter(Boolean));
-  const gone = saved.filter((g) => !kept.has(g.id)).map((g) => g.id);
+  // `known`: only photos the owner could see are removed, never one added in the app meanwhile.
+  const gone = saved.filter((g) => !kept.has(g.id) && (!known || known.has(g.id))).map((g) => g.id);
   if (gone.length > 0) await run(biz().from("gallery_photos").delete().in("id", gone));
 
   const out: Optional["gallery"] = [];
@@ -474,7 +482,9 @@ export async function saveGallery(businessId: string, list: Optional["gallery"])
       throw friendly(error);
     }
     const r = row as { id: string; moderation_status: string | null };
-    out.push({ id: r.id, status: r.moderation_status, photoPath: path });
+    const added = { id: r.id, status: r.moderation_status, photoPath: path };
+    if (g.photoKey) uploadedGallery.set(g.photoKey, added);
+    out.push(added);
   }
   return out;
 }
@@ -544,6 +554,14 @@ export async function loadMyDraft(): Promise<SavedDraft | null> {
   const b = data as BusinessRow | null;
   if (!b) return null;
 
+  const { f, o, hours } = await answersFor(b, L);
+  const savedStep = Number(b.onboarding_step ?? 1);
+  const step = (hours.length >= 7 && savedStep >= 5 ? 6 : Math.min(Math.max(savedStep, 1), 6)) as StepId;
+  return { f, o, step, reason: typeof b.status_reason === "string" ? b.status_reason : null };
+}
+
+// One business and everything saved under it, turned back into form answers.
+async function answersFor(b: BusinessRow, L: Lookups) {
   const of = (table: string) => run(biz().from(table).select("*").eq("business_id", b.id)).then((r) => (r.data ?? []) as Record<string, unknown>[]);
   const [cats, pets, prodCats, services, hours, verification, products, holidays, gallery] = await Promise.all([
     of("business_categories"),
@@ -574,9 +592,21 @@ export async function loadMyDraft(): Promise<SavedDraft | null> {
     f.noGst = Boolean(v.no_gst);
     f.gstNumber = String(v.gst_number ?? "");
   }
-  const savedStep = Number(b.onboarding_step ?? 1);
-  const step = (hours.length >= 7 && savedStep >= 5 ? 6 : Math.min(Math.max(savedStep, 1), 6)) as StepId;
-  return { f, o: rowToOptional(b, products, holidays, gallery), step, reason: typeof b.status_reason === "string" ? b.status_reason : null };
+  return { f, o: rowToOptional(b, products, holidays, gallery), hours, hasVerification: Boolean(v), ownerNameHidden: typeof v?.owner_name_enc === "string" && !ownerName };
+}
+
+export type OwnedBusiness = { id: string; status: string; reason: string | null; f: Partial<FormOne>; o: Optional; hasVerification: boolean; ownerNameHidden: boolean };
+
+// The signed-in owner's business in any status, for the edit page; null when it isn't theirs.
+export async function loadOwned(by: "slug" | "id", value: string): Promise<OwnedBusiness | null> {
+  const L = await lookups();
+  const { data: accountId } = await run(biz().rpc("_my_account_id"));
+  if (!accountId) return null;
+  const { data } = await run(biz().from("businesses").select("*").eq(by, value).eq("owner_account_id", accountId).is("deleted_at", null).limit(1).maybeSingle());
+  const b = data as BusinessRow | null;
+  if (!b) return null;
+  const { f, o, hasVerification, ownerNameHidden } = await answersFor(b, L);
+  return { id: b.id, status: str(b.status), reason: str(b.status_reason) || null, f: { ...f, businessEmail: str(b.email), emailVerified: true }, o, hasVerification, ownerNameHidden };
 }
 
 type Children = { cats: Record<string, unknown>[]; pets: Record<string, unknown>[]; prodCats: Record<string, unknown>[]; services: Record<string, unknown>[]; hours: Record<string, unknown>[] };
@@ -612,7 +642,7 @@ export function rowToOptional(b: Record<string, unknown>, products: Record<strin
     emergency: Boolean(b.emergency_available),
     products: [...products]
       .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
-      .map((p) => ({ name: str(p.name), price: str(p.price), inStock: p.in_stock !== false, photoPath: (p.photo_path as string | null) ?? null })),
+      .map((p) => ({ id: str(p.id), name: str(p.name), price: str(p.price), inStock: p.in_stock !== false, photoPath: (p.photo_path as string | null) ?? null })),
     holidays: holidays.map((h) => ({ date: str(h.date), closed: Boolean(h.is_closed), opensAt: hhmm(h.opens_at), closesAt: hhmm(h.closes_at), note: str(h.note) })),
     gallery: [...gallery]
       .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
@@ -626,7 +656,7 @@ export function rowToForm(b: Record<string, unknown>, c: Children, L: Lookups): 
   const otherProd = c.prodCats.find((r) => L.productCategories.byId.get(str(r.product_category_id)) === "other");
   const services = [...c.services]
     .sort((a, z) => Number(a.sort_order) - Number(z.sort_order))
-    .map((s) => ({ name: str(s.name), note: str(s.short_description), priceType: str(s.price_type) as FormOne["services"][number]["priceType"], price: str(s.price), photoPath: (s.photo_path as string | null) ?? null }));
+    .map((s) => ({ id: str(s.id), name: str(s.name), note: str(s.short_description), priceType: str(s.price_type) as FormOne["services"][number]["priceType"], price: str(s.price), photoPath: (s.photo_path as string | null) ?? null }));
   const slug = str(b.slug);
   const placeholder = TEMP_SLUG_RE.test(slug);
   return {

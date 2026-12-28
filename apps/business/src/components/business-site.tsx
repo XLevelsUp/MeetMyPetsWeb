@@ -35,6 +35,7 @@ import {
   MapPin,
   MessageCircle,
   Navigation,
+  Paintbrush,
   PawPrint,
   Play,
   Quote,
@@ -253,8 +254,8 @@ function SiteView({ saved }: { saved: Saved }) {
   const allCategories = names(CATEGORIES, f.categories);
   const pets = f.allPets ? ["All Pets"] : names(PET_TYPES, f.petTypes);
   const whatsapp = f.whatsappSameAsPhone ? f.phone : f.whatsapp || f.phone;
-  const services = f.services.filter((s) => s.name.trim()).slice(0, 20);
-  const products = o.products.filter((p) => p.name.trim());
+  const services = offersServices(f.businessModel) ? f.services.filter((s) => s.name.trim()).slice(0, 20) : [];
+  const products = sellsProducts(f.businessModel) ? o.products.filter((p) => p.name.trim()) : [];
   const brands = o.topBrands
     .split(",")
     .map((b) => b.trim())
@@ -271,7 +272,7 @@ function SiteView({ saved }: { saved: Saved }) {
   const ask: Ask = (message, about) => chatHref(f.slug, message, about);
   const hello = ask(`Hi ${name}, I found you on PetSpots.`);
   // Required for anyone selling products, so a shop that listed no single product still shows what it sells.
-  const productKinds = PRODUCT_CATEGORIES.filter((c) => f.productCategories.includes(c.code)).map((c) => (c.code === "other" ? f.otherProductCategory.trim() : c.name)).filter(Boolean);
+  const productKinds = !sellsProducts(f.businessModel) ? [] : PRODUCT_CATEGORIES.filter((c) => f.productCategories.includes(c.code)).map((c) => (c.code === "other" ? f.otherProductCategory.trim() : c.name)).filter(Boolean);
   const callHref = `tel:+${fullNumber(f.phone)}`;
   const reportHref = `mailto:${site.reportEmail}?subject=${encodeURIComponent(`Report: ${site.url}/${f.slug}`)}`;
 
@@ -616,7 +617,19 @@ function SiteView({ saved }: { saved: Saved }) {
         </section>
       </main>
 
-      <SiteFooter name={name} slug={f.slug} reportHref={reportHref} />
+      <SiteFooter name={name} slug={f.slug} reportHref={reportHref} owner={owner} />
+
+      {/* Owner only: floats above the Chat and Call bar on phones and tablets, in the corner on desktop. */}
+      {owner && SAVING_CONNECTED ? (
+        <Link
+          href={`/${f.slug}/edit`}
+          aria-label="Edit my page"
+          title="Edit my page"
+          className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 inline-flex size-14 items-center justify-center rounded-full bg-petspots text-white shadow-[0_10px_28px_-6px_rgb(33_39_56/0.55)] ring-2 ring-white transition hover:scale-105 hover:bg-[#2f43d9] active:scale-95 md:right-6 lg:right-8 lg:bottom-[84px] lg:size-16"
+        >
+          <Paintbrush className="size-6 lg:size-7" aria-hidden="true" />
+        </Link>
+      ) : null}
 
       {/* Phones: Chat and Call stay one tap away while scrolling. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
@@ -998,7 +1011,7 @@ function FooterDivider({ onDrawn }: { onDrawn: (drawn: boolean) => void }) {
 }
 
 // Figma's footer: PetSpots logo on the left, the MeetMyPets app on the right, then a dark bar with the legal links.
-function SiteFooter({ name, slug, reportHref }: { name: string; slug: string; reportHref: string }) {
+function SiteFooter({ name, slug, reportHref, owner }: { name: string; slug: string; reportHref: string; owner: boolean }) {
   const [drawn, setDrawn] = useState(false);
   const arrive = (ms: number): React.CSSProperties => ({
     opacity: drawn ? 1 : 0,
@@ -1031,6 +1044,15 @@ function SiteFooter({ name, slug, reportHref }: { name: string; slug: string; re
           <p className="max-w-xs text-center text-base text-ink-muted md:text-left" style={arrive(320)}>
             Every happy pet has a favourite Spot.
           </p>
+          {/* An owner on a new device has no paint button yet; this is their way in. */}
+          {!owner && SAVING_CONNECTED ? (
+            <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-base text-ink-muted md:justify-start" style={arrive(400)}>
+              Own this business?
+              <Link href={`/${slug}/edit`} rel="nofollow" className="inline-flex min-h-11 items-center font-semibold text-petspots-text underline underline-offset-4">
+                Log in to edit
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         <div className="flex w-full max-w-[320px] flex-col items-center gap-3.5 md:w-[300px] lg:w-[320px]" style={arrive(420)}>

@@ -11,7 +11,7 @@ import { CATEGORIES } from "@/lib/register/options";
 
 const HOST = site.url.replace(/^https?:\/\//, "");
 
-function useObjectUrl(file: File | null) {
+export function useObjectUrl(file: File | null) {
   const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);

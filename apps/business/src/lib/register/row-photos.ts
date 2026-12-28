@@ -1,7 +1,8 @@
 // Photos picked for a service or product. Files can't be stored with the typed answers, so a row keeps only a key to its file.
 const picked = new Map<string, File>();
 
-export type RowPhoto = { photoPath?: string | null; photoKey?: string };
+// `id` is the saved row, so editing updates it instead of making a new one.
+export type RowPhoto = { id?: string | null; photoPath?: string | null; photoKey?: string };
 
 export function rememberPhoto(file: File): string {
   const key = crypto.randomUUID();
