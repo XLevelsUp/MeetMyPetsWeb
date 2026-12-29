@@ -198,6 +198,12 @@ export const copy = {
     ],
     note: "Use them together: put your PetSpots link in your Instagram bio.",
   },
+  notFound: {
+    title: "Uh-oh! This Spot Seems to Have Gone Missing!",
+    body: "Looks like there’s no business at this spot!",
+    home: "Explore PetSpots",
+    app: "Explore MeetMyPets",
+  },
   family: {
     title: "Two platforms. One connected pet community.",
     body: "One connected platform where pet parents discover, pet businesses grow and the pet community comes together.",
