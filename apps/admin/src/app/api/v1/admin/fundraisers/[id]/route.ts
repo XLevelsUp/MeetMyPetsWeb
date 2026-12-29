@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { failureResponse, fundraiserSession, readJson } from "@/lib/fundraiser-api";
+import { failureResponse, fundraiserSession, fundraiserViewSession, hideEditor, readJson } from "@/lib/fundraiser-api";
 import { fundraiserSaveBodySchema } from "@/lib/fundraiser-contract";
 import { getFundraiser, updateFundraiser } from "@/lib/fundraisers";
 
@@ -9,13 +9,13 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
-  const gate = await fundraiserSession();
+  const gate = await fundraiserViewSession();
   if (!gate.ok) return gate.response;
 
   const { id } = await params;
   const result = await getFundraiser(id);
   if (!result.ok) return failureResponse(result.reason, result.message);
-  return NextResponse.json(result.data);
+  return NextResponse.json(hideEditor(result.data, gate.actor));
 }
 
 // POST, not PATCH: every mutation in this panel is a POST.

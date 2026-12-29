@@ -10,6 +10,7 @@ import { SectionTitle } from "@/components/businesses/section-title";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { WaitingBadge } from "@/components/shared/waiting-badge";
 import { formatWhen } from "@/components/verifications/verification-format";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +24,7 @@ const toasts = copy.businessReview.toast;
 
 function NameChangeRow({ item }: { item: NameChange }) {
   const decide = useDecideNameChange();
+  const viewOnly = useViewOnly();
   const [action, setAction] = useState<"approve" | "reject" | null>(null);
   const d = action === "approve" ? dialogs.approveName : dialogs.rejectName;
   const oldName = item.oldName ?? text.noOldName;
@@ -55,16 +57,18 @@ function NameChangeRow({ item }: { item: NameChange }) {
           <WaitingBadge since={item.createdAt} />
         </p>
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
-        <Button variant="approve" onClick={() => setAction("approve")}>
-          <CheckCircle2 className="size-4" aria-hidden="true" />
-          {text.approve}
-        </Button>
-        <Button variant="reject" onClick={() => setAction("reject")}>
-          <XCircle className="size-4" aria-hidden="true" />
-          {text.reject}
-        </Button>
-      </div>
+      {viewOnly ? null : (
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button variant="approve" onClick={() => setAction("approve")}>
+            <CheckCircle2 className="size-4" aria-hidden="true" />
+            {text.approve}
+          </Button>
+          <Button variant="reject" onClick={() => setAction("reject")}>
+            <XCircle className="size-4" aria-hidden="true" />
+            {text.reject}
+          </Button>
+        </div>
+      )}
 
       {action ? (
         <ReasonDialog

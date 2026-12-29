@@ -3,6 +3,7 @@
 import { ImageUp, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/config/admin";
 import { uploadBlogImage } from "@/hooks/use-blogs";
@@ -35,6 +36,7 @@ export function ImageField({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const viewOnly = useViewOnly();
   const [error, setError] = useState<string | null>(null);
   const [natural, setNatural] = useState<{ src: string; width: number; height: number } | null>(null);
   const measured = natural && natural.src === value ? natural : null;
@@ -102,7 +104,7 @@ export function ImageField({
               : "Matches the recommended shape."}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className={viewOnly ? "hidden" : "flex flex-wrap gap-2"}>
         <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => input.current?.click()}>
           {uploading ? f.uploading : value ? f.replace : f.upload}
         </Button>

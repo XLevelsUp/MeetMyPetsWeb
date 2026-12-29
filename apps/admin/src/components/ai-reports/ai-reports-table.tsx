@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ScanEye } from "lucide-react";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMutating } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
@@ -154,7 +155,7 @@ function waitingTone(createdAt: string, pending: boolean) {
 function AiReportRow({ row }: { row: AiDecisionSummary }) {
   const [ownerOpen, setOwnerOpen] = useState(false);
   const actionable = isActionable(row);
-
+  const viewOnly = useViewOnly();
 
   return (
     <TableRow
@@ -187,7 +188,9 @@ function AiReportRow({ row }: { row: AiDecisionSummary }) {
       </TableCell>
 
       <TableCell className="py-4">
-        {actionable ? (
+        {actionable && viewOnly ? (
+          <p className="text-sm text-muted-foreground">{copy.common.waitingReview}</p>
+        ) : actionable ? (
           <AiReviewForm decision={row} />
         ) : (
           <ReviewOutcome row={row} />

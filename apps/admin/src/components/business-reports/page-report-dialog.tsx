@@ -10,6 +10,7 @@ import { BusinessLogo } from "@/components/businesses/business-logo";
 import { BusinessStatusBadge } from "@/components/businesses/business-status-badge";
 import { ReportStatusBadge } from "@/components/reports/report-badges";
 import { formatWhen } from "@/components/verifications/verification-format";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -42,7 +43,9 @@ export function PageReportDialog({ report }: { report: PageReport }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const decide = useDecidePageReport();
+  const viewOnly = useViewOnly();
   const pending = report.status === "pending";
+  const canDecide = pending && !viewOnly;
   const name = reportedName(report);
 
   async function close(status: ReportDecision, done: string) {
@@ -69,8 +72,8 @@ export function PageReportDialog({ report }: { report: PageReport }) {
         }
       }}
     >
-      <Button variant="ghost" size="sm" aria-label={`Review the report about ${name}`} onClick={() => setOpen(true)}>
-        {pending ? "Review" : "Details"}
+      <Button variant="ghost" size="sm" aria-label={`${canDecide ? "Review" : "Open"} the report about ${name}`} onClick={() => setOpen(true)}>
+        {canDecide ? "Review" : "Details"}
       </Button>
 
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden border p-0 shadow-2xl sm:max-w-xl md:max-w-2xl">
@@ -80,7 +83,7 @@ export function PageReportDialog({ report }: { report: PageReport }) {
               <DialogTitle className="text-lg font-semibold tracking-tight">Report details</DialogTitle>
               <span className="text-xs text-muted-foreground">{formatWhen(report.createdAt)}</span>
             </div>
-            <DialogDescription className="text-xs text-muted-foreground">Check the page, fix it or act on the business, then close the report.</DialogDescription>
+            <DialogDescription className="text-xs text-muted-foreground">{viewOnly ? "What was reported about this business page." : "Check the page, fix it or act on the business, then close the report."}</DialogDescription>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <ReportStatusBadge status={report.status} />
               <PageReasonBadge reason={report.reason} />
@@ -110,7 +113,7 @@ export function PageReportDialog({ report }: { report: PageReport }) {
                       <ExternalLink className="size-3.5" aria-hidden="true" />
                     </Button>
                   ) : null}
-                  {!report.businessClosed ? (
+                  {!report.businessClosed && !viewOnly ? (
                     <Button variant="outline" size="sm" className="gap-1.5" render={<Link href={`/business-copy?id=${report.businessId}`} />}>
                       <PenLine className="size-3.5" aria-hidden="true" />
                       Edit page
@@ -118,7 +121,7 @@ export function PageReportDialog({ report }: { report: PageReport }) {
                   ) : null}
                   <Button variant="outline" size="sm" className="gap-1.5" render={<Link href={`/businesses/${report.businessId}`} />}>
                     <Store className="size-3.5" aria-hidden="true" />
-                    {report.businessClosed ? "Open business" : "Suspend or close"}
+                    {report.businessClosed || viewOnly ? "Open business" : "Suspend or close"}
                   </Button>
                 </div>
               </div>
@@ -145,7 +148,7 @@ export function PageReportDialog({ report }: { report: PageReport }) {
             </section>
           </div>
 
-          {pending ? (
+          {canDecide ? (
             <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
               <Label htmlFor={`page-report-note-${report.id}`} className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 What did you do?
@@ -177,7 +180,7 @@ export function PageReportDialog({ report }: { report: PageReport }) {
                 Dismiss and Action taken need a note of at least 10 characters. Closing a report does not change the business.
               </p>
             </div>
-          ) : (
+          ) : pending ? null : (
             <section>
               <h3 className={HEADING}>Outcome</h3>
               <div className="rounded-xl border bg-muted/30 p-3.5 text-sm">
@@ -195,8 +198,8 @@ export function PageReportDialog({ report }: { report: PageReport }) {
         </div>
 
         <DialogFooter className="mx-0 mb-0 flex w-full flex-row flex-wrap items-center justify-between gap-2 rounded-none border-t bg-muted/40 px-5 py-4 sm:justify-between md:px-6">
-          <DialogClose render={<Button variant="outline" size="sm">{pending ? "Cancel" : "Close"}</Button>} />
-          {pending ? (
+          <DialogClose render={<Button variant="outline" size="sm">{canDecide ? "Cancel" : "Close"}</Button>} />
+          {canDecide ? (
             <div className="flex flex-wrap items-center gap-2">
               {DECISIONS.map(({ status, label, variant, done }) => (
                 <Button

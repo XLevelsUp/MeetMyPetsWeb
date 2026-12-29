@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { failureResponse, fundraiserSession, readJson } from "@/lib/fundraiser-api";
+import { failureResponse, fundraiserSession, fundraiserViewSession, hideEditor, readJson } from "@/lib/fundraiser-api";
 import { fundraiserSaveBodySchema } from "@/lib/fundraiser-contract";
 import { createFundraiser, listFundraisers } from "@/lib/fundraisers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const gate = await fundraiserSession();
+  const gate = await fundraiserViewSession();
   if (!gate.ok) return gate.response;
 
   const result = await listFundraisers();
   if (!result.ok) return failureResponse(result.reason, result.message);
-  return NextResponse.json({ items: result.data });
+  return NextResponse.json({ items: result.data.map((item) => hideEditor(item, gate.actor)) });
 }
 
 export async function POST(request: Request) {

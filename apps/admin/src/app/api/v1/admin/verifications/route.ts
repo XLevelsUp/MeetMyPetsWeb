@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { VERIFICATION_ROLES } from "@/lib/roles";
+import { VERIFICATION_VIEW_ROLES } from "@/lib/roles";
 import { listCertificates } from "@/lib/verifications";
 import { certificatesQuerySchema } from "@/lib/verifications-contract";
 import { apiError } from "@/lib/api-errors";
@@ -10,7 +10,7 @@ import { apiError } from "@/lib/api-errors";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const session = await requireRole(...VERIFICATION_ROLES);
+  const session = await requireRole(...VERIFICATION_VIEW_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError(

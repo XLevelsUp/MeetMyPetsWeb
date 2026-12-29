@@ -5,7 +5,7 @@ import { copy } from "@/config/admin";
 import { blogListQuerySchema } from "@/lib/blog-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { BLOG_ROLES } from "@/lib/roles";
+import { BLOG_VIEW_ROLES } from "@/lib/roles";
 
 /**
  * Blog CMS list. Filters and sort live in the URL (parsed here, server-side,
@@ -17,7 +17,7 @@ export default async function BlogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireRole(...BLOG_ROLES);
+  const session = await requireRole(...BLOG_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   const raw = await searchParams;

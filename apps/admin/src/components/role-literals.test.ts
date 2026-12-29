@@ -29,7 +29,7 @@ import { describe, expect, it } from "vitest";
 const COMPONENTS = fileURLToPath(new URL(".", import.meta.url));
 
 /** The role identifiers as they appear in `app_metadata.role`. */
-const ROLE_LITERALS = ["super_admin", "moderator", "support"];
+const ROLE_LITERALS = ["super_admin", "moderator", "support", "observer"];
 
 function sourceFiles(dir: string, found: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {

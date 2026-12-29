@@ -5,13 +5,13 @@ import { reviewQueueQuerySchema } from "@/lib/business-review-contract";
 import { listReviewQueue } from "@/lib/business-review";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
 // The business review queue plus its counts.
 export async function GET(request: NextRequest) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) {
     return apiError({ error: session.reason, message: session.message }, { status: session.reason === "unauthenticated" ? 401 : 403 });
   }

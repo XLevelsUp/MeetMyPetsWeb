@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,8 @@ import { BLOG_LIMITS, type BlogFaqItem } from "@/lib/blog-contract";
 const f = copy.blogs.editor.fields;
 
 export function FaqEditor({ value, onChange }: { value: BlogFaqItem[]; onChange: (items: BlogFaqItem[]) => void }) {
+  const viewOnly = useViewOnly();
+
   function update(index: number, patch: Partial<BlogFaqItem>) {
     onChange(value.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
@@ -29,6 +32,7 @@ export function FaqEditor({ value, onChange }: { value: BlogFaqItem[]; onChange:
               type="button"
               variant="ghost"
               size="icon-sm"
+              className={viewOnly ? "hidden" : undefined}
               aria-label={`${f.faqRemove} ${index + 1}`}
               onClick={() => onChange(value.filter((_, i) => i !== index))}
             >
@@ -54,7 +58,7 @@ export function FaqEditor({ value, onChange }: { value: BlogFaqItem[]; onChange:
           />
         </div>
       ))}
-      {value.length < BLOG_LIMITS.faq ? (
+      {value.length < BLOG_LIMITS.faq && !viewOnly ? (
         <Button
           type="button"
           variant="outline"

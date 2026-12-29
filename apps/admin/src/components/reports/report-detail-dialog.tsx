@@ -21,6 +21,7 @@ import {
 } from "@/components/reports/report-format";
 import { ReportMediaReveal } from "@/components/reports/report-media-reveal";
 import { ReasonHint } from "@/components/shared/reason-hint";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -48,7 +49,9 @@ export function ReportDetailDialog({ report }: { report: ReportSummary }) {
   const resolve = useResolveReport();
 
   const reasonCheck = reasonSchema.safeParse(reason);
+  const viewOnly = useViewOnly();
   const isResolved = report.status !== "pending";
+  const canResolve = !isResolved && !viewOnly;
 
   function reset() {
     setReason("");
@@ -287,7 +290,7 @@ export function ReportDetailDialog({ report }: { report: ReportSummary }) {
               </div>
 
               {/* What "Mark actioned" would take, so the second penalty is never a surprise. */}
-              {!isResolved ? (
+              {canResolve ? (
                 <div>
                   <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     <ShieldAlert className="size-3.5 text-rejected" />
@@ -302,7 +305,7 @@ export function ReportDetailDialog({ report }: { report: ReportSummary }) {
           </div>
 
           {/* Resolution Reason Form (if pending) */}
-          {!isResolved && (
+          {canResolve && (
             <div className="space-y-2 rounded-xl border bg-muted/20 p-4">
               <Label
                 htmlFor={`resolve-reason-${report.id}`}
@@ -338,12 +341,12 @@ export function ReportDetailDialog({ report }: { report: ReportSummary }) {
           <DialogClose
             render={
               <Button variant="outline" size="sm" className="px-4 font-medium border-border/80 hover:bg-muted">
-                Cancel
+                {canResolve ? "Cancel" : copy.common.close}
               </Button>
             }
           />
 
-          {!isResolved && (
+          {canResolve && (
             <div className="flex items-center gap-2">
               {REPORT_RESOLUTIONS.map((resolution) => {
                 // Red acts against the pet, green clears it, neutral just closes the report.

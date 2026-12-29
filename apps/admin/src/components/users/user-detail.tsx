@@ -9,6 +9,7 @@ import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { TrustCell } from "@/components/trust/trust-cell";
 import { ActionDialog } from "@/components/users/action-dialog";
 import { RestrictionBadge } from "@/components/users/restriction-badge";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -161,6 +162,7 @@ export function UserDetail({
   reasonRef: string | null;
 }) {
   const account = useAccountDetail(id);
+  const viewOnly = useViewOnly();
   const backHref = back?.href ?? "/users";
   const backLabel = back?.label ?? copy.users.detail.back;
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
@@ -374,13 +376,15 @@ export function UserDetail({
           <CardTitle>{copy.users.detail.history}</CardTitle>
           {/* The restriction rows below are current state; the audit log is the
               full record of who did what and why. */}
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href={`/audit?targetId=${data.id}`} />}
-          >
-            {copy.users.viewHistory}
-          </Button>
+          {viewOnly ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              render={<Link href={`/audit?targetId=${data.id}`} />}
+            >
+              {copy.users.viewHistory}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {data.restrictions.length === 0 ? (

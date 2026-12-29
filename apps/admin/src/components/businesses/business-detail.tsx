@@ -16,6 +16,7 @@ import { SuspendButton } from "@/components/businesses/suspend-button";
 import { TrustScoreBadge, TrustStatusBadge } from "@/components/trust/trust-badges";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { formatDate } from "@/components/users/users-format";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -92,6 +93,7 @@ function Loading() {
 export function BusinessDetail({ id }: { id: string }) {
   const business = useBusinessDetail(id);
   const reviewQuery = useBusinessReview(id);
+  const viewOnly = useViewOnly();
 
   if (business.isPending) return <Loading />;
 
@@ -171,14 +173,14 @@ export function BusinessDetail({ id }: { id: string }) {
                 <ExternalLink className="size-4" aria-hidden="true" />
               </Button>
             ) : null}
-            {!b.closed ? (
+            {!b.closed && !viewOnly ? (
               <Button variant="outline" size="sm" className="gap-2" render={<Link href={`/business-copy?id=${b.id}`} />}>
                 <PenLine className="size-4" aria-hidden="true" />
                 Edit page
               </Button>
             ) : null}
-            {!b.closed ? <SuspendButton businessId={b.id} status={b.status} /> : null}
-            {!b.closed ? <CloseBusinessButton businessId={b.id} name={b.name} status={b.status} /> : null}
+            {!b.closed && !viewOnly ? <SuspendButton businessId={b.id} status={b.status} /> : null}
+            {!b.closed && !viewOnly ? <CloseBusinessButton businessId={b.id} name={b.name} status={b.status} /> : null}
           </div>
         </div>
       </Card>
@@ -244,7 +246,7 @@ export function BusinessDetail({ id }: { id: string }) {
                 value={
                   <span className="flex flex-col items-start gap-2">
                     <span>{b.email || none}</span>
-                    {!b.closed ? <ChangeEmailButton businessId={b.id} current={b.email} /> : null}
+                    {!b.closed && !viewOnly ? <ChangeEmailButton businessId={b.id} current={b.email} /> : null}
                   </span>
                 }
               />
@@ -384,9 +386,11 @@ export function BusinessDetail({ id }: { id: string }) {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <SectionTitle icon={History}>{t.history}</SectionTitle>
-          <Button variant="ghost" size="sm" render={<Link href={`/audit?targetId=${b.id}`} />}>
-            {t.viewHistory}
-          </Button>
+          {viewOnly ? null : (
+            <Button variant="ghost" size="sm" render={<Link href={`/audit?targetId=${b.id}`} />}>
+              {t.viewHistory}
+            </Button>
+          )}
         </CardHeader>
         {review ? (
           <CardContent>

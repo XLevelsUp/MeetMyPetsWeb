@@ -5,7 +5,7 @@ import { copy } from "@/config/admin";
 import { businessesQuerySchema } from "@/lib/business-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 // Business Directory; filters, sort and page come from the URL, parsed here like /users.
 export default async function BusinessesPage({
@@ -13,7 +13,7 @@ export default async function BusinessesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   const raw = await searchParams;

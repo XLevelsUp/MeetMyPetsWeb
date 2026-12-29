@@ -7,13 +7,13 @@ import { searchParamsToQuery } from "@/lib/contract-shared";
 import { apiError } from "@/lib/api-errors";
 import { getBusinessDashboard } from "@/lib/business-dashboard";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
 // The Dashboard's Business tab for one period: cards, queue head, funnel, review time, trend and breakdowns.
 export async function GET(request: NextRequest) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) {
     return apiError({ error: session.reason, message: session.message }, { status: session.reason === "unauthenticated" ? 401 : 403 });
   }

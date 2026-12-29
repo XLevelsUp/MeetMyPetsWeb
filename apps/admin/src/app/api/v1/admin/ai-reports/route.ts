@@ -4,13 +4,13 @@ import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
 import { listAiDecisions } from "@/lib/ai-moderation";
 import { aiDecisionsQuerySchema } from "@/lib/ai-moderation-contract";
-import { REPORTS_ROLES } from "@/lib/roles";
+import { isViewOnly, REPORTS_VIEW_ROLES } from "@/lib/roles";
 import { apiError } from "@/lib/api-errors";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const session = await requireRole(...REPORTS_ROLES);
+  const session = await requireRole(...REPORTS_VIEW_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError(
@@ -30,5 +30,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // The reviewer is a staff email, so a view-only account never receives it.
+  if (isViewOnly(session.role)) {
+    const items = result.data.items.map((item) => ({ ...item, review: { ...item.review, reviewedByEmail: null } }));
+    return NextResponse.json({ ...result.data, items });
+  }
   return NextResponse.json(result.data);
 }

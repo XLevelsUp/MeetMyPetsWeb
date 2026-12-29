@@ -17,6 +17,7 @@ import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { WaitingBadge } from "@/components/shared/waiting-badge";
 import { UnlockReasonForm } from "@/components/verifications/unlock-reason-form";
 import { formatWhen } from "@/components/verifications/verification-format";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { SectionTitle } from "@/components/businesses/section-title";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -84,6 +85,7 @@ export function ReviewHistory({ history }: { history: BusinessReview["history"] 
 
 export function OwnerName({ business }: { business: BusinessReview }) {
   const unlock = useUnlockOwnerName(business.id);
+  const viewOnly = useViewOnly();
   const [open, setOpen] = useState(false);
 
   if (!business.ownerNameLocked && !business.changeRequest?.ownerNameChanged) return <>{text.ownerNameMissing}</>;
@@ -94,6 +96,14 @@ export function OwnerName({ business }: { business: BusinessReview }) {
         {unlock.data.requestedOwnerName ? (
           <span className="text-xs text-muted-foreground">{copy.businessReview.change.requestedName.replace("{name}", unlock.data.requestedOwnerName)}</span>
         ) : null}
+      </span>
+    );
+  }
+  if (viewOnly) {
+    return (
+      <span className="inline-flex items-center gap-1 text-muted-foreground">
+        <Lock className="size-3.5" aria-hidden="true" />
+        {copy.verifications.review.locked}
       </span>
     );
   }
@@ -127,6 +137,7 @@ export function OwnerName({ business }: { business: BusinessReview }) {
 function DocumentRow({ doc, canReview, inChangeRequest }: { doc: ReviewDocument; canReview: boolean; inChangeRequest: boolean }) {
   const decide = useDecideDocument();
   const [viewing, setViewing] = useState(false);
+  const viewOnly = useViewOnly();
   const [rejecting, setRejecting] = useState(false);
   const label = docTypes[doc.type] ?? humanize(doc.type);
 
@@ -167,9 +178,11 @@ function DocumentRow({ doc, canReview, inChangeRequest }: { doc: ReviewDocument;
           ) : null}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setViewing(true)}>
-            {text.open}
-          </Button>
+          {viewOnly ? null : (
+            <Button size="sm" variant="outline" onClick={() => setViewing(true)}>
+              {text.open}
+            </Button>
+          )}
           {actions}
         </div>
       </div>
@@ -209,6 +222,7 @@ function DocumentRow({ doc, canReview, inChangeRequest }: { doc: ReviewDocument;
 
 function Decisions({ business }: { business: BusinessReview }) {
   const decide = useDecideBusiness(business.id);
+  const viewOnly = useViewOnly();
   const [action, setAction] = useState<ReviewDecision | null>(null);
 
   // Documents are optional since 2026-12-16 (backend set_status doesn't check them); only uploaded ones must be looked at first.
@@ -222,7 +236,9 @@ function Decisions({ business }: { business: BusinessReview }) {
     .join("\n");
 
   let buttons: React.ReactNode = null;
-  if (business.status === "under_review") {
+  if (viewOnly) {
+    buttons = null;
+  } else if (business.status === "under_review") {
     buttons = (
       <>
         <Button variant="approve" disabled={!canVerify} onClick={() => setAction("verify")}>
@@ -266,7 +282,8 @@ function Decisions({ business }: { business: BusinessReview }) {
         ) : null}
         {business.status === "changes_needed" ? <p className="text-sm text-muted-foreground">{text.waitingOwner}</p> : null}
         {buttons ? <div className="flex flex-wrap gap-2">{buttons}</div> : null}
-        {business.status === "under_review" && !canVerify ? (
+        {viewOnly && business.status === "under_review" ? <p className="text-sm text-muted-foreground">{copy.common.waitingReview}</p> : null}
+        {business.status === "under_review" && !canVerify && !viewOnly ? (
           <p className="flex items-center gap-1.5 text-xs text-waiting-fg">
             <AlertTriangle className="size-3.5" aria-hidden="true" />
             {text.verifyBlocked}
@@ -299,6 +316,7 @@ function Decisions({ business }: { business: BusinessReview }) {
 
 export function ReviewPane({ businessId }: { businessId: string | null }) {
   const review = useBusinessReview(businessId);
+  const viewOnly = useViewOnly();
 
   if (!businessId) {
     return <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{copy.businessReview.pickOne}</p>;
@@ -307,7 +325,7 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
   if (review.isError) return <QueryErrorCard message={review.error.message} onRetry={() => review.refetch()} />;
 
   const b = review.data;
-  const canReview = b.status === "under_review";
+  const canReview = b.status === "under_review" && !viewOnly;
   const missing = b.requiredDocuments.filter((type) => !b.documents.some((d) => d.type === type && d.status !== "rejected"));
 
   return (
@@ -459,9 +477,11 @@ export function ReviewPane({ businessId }: { businessId: string | null }) {
               <SectionTitle icon={History}>
                 {text.history}
               </SectionTitle>
-              <Button variant="ghost" size="sm" render={<Link href={`/audit?targetId=${b.id}`} />}>
-                {text.viewAudit}
-              </Button>
+              {viewOnly ? null : (
+                <Button variant="ghost" size="sm" render={<Link href={`/audit?targetId=${b.id}`} />}>
+                  {text.viewAudit}
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <ReviewHistory history={b.history} />

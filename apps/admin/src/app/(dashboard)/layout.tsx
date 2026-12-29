@@ -2,9 +2,11 @@ import { redirect } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { ViewOnlyProvider } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { verifySession } from "@/lib/dal";
+import { isViewOnly } from "@/lib/roles";
 import { signOut } from "@/app/login/actions";
 
 /**
@@ -45,7 +47,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
       <AppSidebar role={session.role} />
       <SidebarInset>
         <AppHeader email={session.email} role={session.role} />
-        {children}
+        <ViewOnlyProvider value={isViewOnly(session.role)}>{children}</ViewOnlyProvider>
       </SidebarInset>
     </SidebarProvider>
   );

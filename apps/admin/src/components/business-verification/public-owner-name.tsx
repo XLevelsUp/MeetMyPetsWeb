@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,14 +104,17 @@ function PublicNameDialog({ businessId, current, onClose }: { businessId: string
 // The plain name on the verified card, beside the locked legal name; staff set it after checking the ID.
 export function PublicOwnerName({ businessId, name, status }: { businessId: string; name: string | null; status: string | null }) {
   const [open, setOpen] = useState(false);
+  const viewOnly = useViewOnly();
   return (
     <span className="flex flex-col items-start gap-1.5">
       {name ? <span className="font-medium [overflow-wrap:anywhere]">{name}</span> : <span className="text-muted-foreground">{text.notSet}</span>}
       {name && status !== "verified" ? <span className="text-xs text-muted-foreground">{text.onlyVerified}</span> : null}
-      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setOpen(true)}>
-        <Pencil className="size-3.5" aria-hidden="true" />
-        {name ? text.edit : text.set}
-      </Button>
+      {viewOnly ? null : (
+        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setOpen(true)}>
+          <Pencil className="size-3.5" aria-hidden="true" />
+          {name ? text.edit : text.set}
+        </Button>
+      )}
       {open ? <PublicNameDialog businessId={businessId} current={name} onClose={() => setOpen(false)} /> : null}
     </span>
   );

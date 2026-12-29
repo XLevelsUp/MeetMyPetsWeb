@@ -5,7 +5,7 @@ import { copy } from "@/config/admin";
 import { analyticsRangeQuerySchema } from "@/lib/api-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { verifySession } from "@/lib/dal";
-import { ANALYTICS_ROLES } from "@/lib/roles";
+import { ANALYTICS_VIEW_ROLES } from "@/lib/roles";
 
 /**
  * Analytics overview. Data fetching is client-side (React Query with
@@ -25,7 +25,7 @@ export default async function DashboardPage({
   // Support can't read analytics, so landing them here would show nothing but
   // a 403 card. Send them to the surface they can actually use.
   const session = await verifySession();
-  if (session.ok && !ANALYTICS_ROLES.includes(session.role)) {
+  if (session.ok && !ANALYTICS_VIEW_ROLES.includes(session.role)) {
     redirect("/users");
   }
 

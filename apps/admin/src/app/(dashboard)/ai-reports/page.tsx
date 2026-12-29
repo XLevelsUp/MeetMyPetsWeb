@@ -4,7 +4,7 @@ import { AiReportsTable } from "@/components/ai-reports/ai-reports-table";
 import { copy } from "@/config/admin";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { REPORTS_ROLES } from "@/lib/roles";
+import { REPORTS_VIEW_ROLES } from "@/lib/roles";
 import { aiDecisionsQuerySchema } from "@/lib/ai-moderation-contract";
 
 /**
@@ -26,7 +26,7 @@ export default async function AiReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireRole(...REPORTS_ROLES);
+  const session = await requireRole(...REPORTS_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   // Flatten the repeated-key form that URLSearchParams would otherwise reject.

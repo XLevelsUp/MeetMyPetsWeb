@@ -5,17 +5,17 @@
  */
 
 import {
-  ANALYTICS_ROLES,
+  ANALYTICS_VIEW_ROLES,
   AUDIT_ROLES,
-  BLOG_ROLES,
-  BUSINESS_ROLES,
-  FUNDRAISER_ROLES,
-  REPORTS_ROLES,
+  BLOG_VIEW_ROLES,
+  BUSINESS_VIEW_ROLES,
+  FUNDRAISER_VIEW_ROLES,
+  REPORTS_VIEW_ROLES,
   SETTINGS_ROLES,
   TEAM_MESSAGE_ROLES,
-  TRUST_ROLES,
+  TRUST_VIEW_ROLES,
   USERS_VIEW_ROLES,
-  VERIFICATION_ROLES,
+  VERIFICATION_VIEW_ROLES,
   type AdminRole,
 } from "@/lib/roles";
 
@@ -48,17 +48,17 @@ export const admin = {
  * keeps its own check, and typing the URL still redirects.
  */
 export const adminNav = [
-  { label: "Dashboard", href: "/", icon: "layout-dashboard", enabled: true, roles: ANALYTICS_ROLES, group: null },
+  { label: "Dashboard", href: "/", icon: "layout-dashboard", enabled: true, roles: ANALYTICS_VIEW_ROLES, group: null },
   { label: "Users & Pets", href: "/users", icon: "users", enabled: true, roles: USERS_VIEW_ROLES, group: "people" },
   {
     label: "Verifications",
     href: "/verifications",
     icon: "badge-check",
     enabled: true,
-    roles: VERIFICATION_ROLES,
+    roles: VERIFICATION_VIEW_ROLES,
     group: "people",
   },
-  { label: "Content Reports", href: "/reports", icon: "flag", enabled: true, roles: REPORTS_ROLES, group: "people" },
+  { label: "Content Reports", href: "/reports", icon: "flag", enabled: true, roles: REPORTS_VIEW_ROLES, group: "people" },
   {
     label: "AI Reports",
     href: "/ai-reports",
@@ -66,18 +66,18 @@ export const adminNav = [
     enabled: true,
     // Same allowlist as Content Reports: confirming the model is queue
     // hygiene, not a sanction.
-    roles: REPORTS_ROLES,
+    roles: REPORTS_VIEW_ROLES,
     group: "people",
   },
-  { label: "Trust Review", href: "/trust", icon: "shield-alert", enabled: true, roles: TRUST_ROLES, group: "people" },
+  { label: "Trust Review", href: "/trust", icon: "shield-alert", enabled: true, roles: TRUST_VIEW_ROLES, group: "people" },
   // The greyed Business entries are placeholders; give each a real allowlist when it is built.
-  { label: "Business Directory", href: "/businesses", icon: "store", enabled: true, roles: BUSINESS_ROLES, group: "business" },
+  { label: "Business Directory", href: "/businesses", icon: "store", enabled: true, roles: BUSINESS_VIEW_ROLES, group: "business" },
   {
     label: "Business Verification",
     href: "/business-verifications",
     icon: "file-check",
     enabled: true,
-    roles: BUSINESS_ROLES,
+    roles: BUSINESS_VIEW_ROLES,
     group: "business",
   },
   {
@@ -85,13 +85,13 @@ export const adminNav = [
     href: "/business-reports",
     icon: "message-square-warning",
     enabled: true,
-    roles: BUSINESS_ROLES,
+    roles: BUSINESS_VIEW_ROLES,
     group: "business",
   },
-  { label: "Business Trust Review", href: "/business-trust", icon: "shield-alert", enabled: true, roles: BUSINESS_ROLES, group: "business" },
-  { label: "Business Copywriting", href: "/business-copy", icon: "pen-line", enabled: true, roles: BUSINESS_ROLES, group: "business" },
-  { label: "Blogs", href: "/blogs", icon: "newspaper", enabled: true, roles: BLOG_ROLES, group: "outreach" },
-  { label: "Fundraisers", href: "/fundraisers", icon: "hand-heart", enabled: true, roles: FUNDRAISER_ROLES, group: "outreach" },
+  { label: "Business Trust Review", href: "/business-trust", icon: "shield-alert", enabled: true, roles: BUSINESS_VIEW_ROLES, group: "business" },
+  { label: "Business Copywriting", href: "/business-copy", icon: "pen-line", enabled: true, roles: BUSINESS_VIEW_ROLES, group: "business" },
+  { label: "Blogs", href: "/blogs", icon: "newspaper", enabled: true, roles: BLOG_VIEW_ROLES, group: "outreach" },
+  { label: "Fundraisers", href: "/fundraisers", icon: "hand-heart", enabled: true, roles: FUNDRAISER_VIEW_ROLES, group: "outreach" },
   { label: "Team Messages", href: "/team-messages", icon: "megaphone", enabled: true, roles: TEAM_MESSAGE_ROLES, group: "outreach" },
   { label: "Audit Logs", href: "/audit", icon: "scroll-text", enabled: true, roles: AUDIT_ROLES, group: null },
   { label: "Settings", href: "/settings", icon: "settings", enabled: true, roles: SETTINGS_ROLES, group: null },
@@ -150,6 +150,11 @@ export const copy = {
     },
     loading: "Loading…",
     exportCsv: "Export CSV",
+    /** Shown to a view-only account where others get a button. */
+    fileNoAccess: "You can't open this file with view-only access.",
+    waitingReview: "Waiting for review",
+    close: "Close",
+    openPage: "Open",
     exporting: "Preparing…",
     /** `{count}` is the number of rows written. */
     exportDone: "Downloaded {count} rows",
@@ -1084,7 +1089,7 @@ export const copy = {
     },
     systemActor: "System (automatic)",
     unknownActor: "Unknown",
-    roleLabels: { super_admin: "Super admin", moderator: "Moderator", support: "Support", service: "Backend service" },
+    roleLabels: { super_admin: "Super admin", moderator: "Moderator", support: "Support", observer: "Observer", service: "Backend service" },
     /**
      * An empty audit log is the normal state on a fresh install, not an
      * error — the copy should reassure rather than alarm.
@@ -1852,6 +1857,7 @@ export const copy = {
     editor: {
       newTitle: "New article",
       editTitle: "Edit article",
+      viewTitle: "Article",
       back: "All articles",
       unsaved: "Unsaved changes",
       lastEditedBy: "Last edited by {who}",
@@ -2022,6 +2028,7 @@ export const copy = {
     editor: {
       newTitle: "New fundraiser",
       editTitle: "Edit fundraiser",
+      viewTitle: "Fundraiser",
       back: "All fundraisers",
       unsaved: "Unsaved changes",
       lastEditedBy: "Last edited by {who}",

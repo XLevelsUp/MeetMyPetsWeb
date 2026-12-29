@@ -5,6 +5,7 @@ const variants: Record<AdminRole, React.ComponentProps<typeof Badge>["variant"]>
   super_admin: "default",
   moderator: "secondary",
   support: "outline",
+  observer: "outline",
 };
 
 export function RoleBadge({ role }: { role: AdminRole }) {

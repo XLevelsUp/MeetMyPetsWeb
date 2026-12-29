@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 
 import { BusinessCopy } from "@/components/business-copy/business-copy";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Business Copywriting: staff correct what a business page says (not email, GST or the page link).
 export default async function BusinessCopyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) redirect("/");
   const raw = (await searchParams).id;
   const id = typeof raw === "string" && UUID_RE.test(raw) ? raw : null;

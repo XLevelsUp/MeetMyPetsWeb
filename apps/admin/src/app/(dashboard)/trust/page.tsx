@@ -5,7 +5,7 @@ import { TrustTable } from "@/components/trust/trust-table";
 import { copy } from "@/config/admin";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { TRUST_ROLES } from "@/lib/roles";
+import { TRUST_VIEW_ROLES } from "@/lib/roles";
 import { trustQuerySchema } from "@/lib/trust-contract";
 
 /**
@@ -20,7 +20,7 @@ export default async function TrustPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireRole(...TRUST_ROLES);
+  const session = await requireRole(...TRUST_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   // Flatten the repeated-key form that URLSearchParams would otherwise reject.

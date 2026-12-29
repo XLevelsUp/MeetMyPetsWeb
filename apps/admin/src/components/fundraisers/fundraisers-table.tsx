@@ -13,6 +13,7 @@ import {
   percentRaised,
 } from "@/components/fundraisers/fundraiser-format";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,6 +42,7 @@ const ACTION_TOAST: Record<FundraiserAction, string> = {
 export function FundraisersTable() {
   const list = useFundraisers();
   const act = useFundraiserAction();
+  const viewOnly = useViewOnly();
   const [pending, setPending] = useState<{ row: FundraiserSummary; action: FundraiserAction } | null>(null);
 
   async function confirmAction(reason: string | undefined) {
@@ -51,12 +53,14 @@ export function FundraisersTable() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button render={<Link href="/fundraisers/new" />}>
-          <Plus className="mr-1 size-4" aria-hidden="true" />
-          {text.create}
-        </Button>
-      </div>
+      {viewOnly ? null : (
+        <div className="flex justify-end">
+          <Button render={<Link href="/fundraisers/new" />}>
+            <Plus className="mr-1 size-4" aria-hidden="true" />
+            {text.create}
+          </Button>
+        </div>
+      )}
 
       {list.isError ? (
         <QueryErrorCard message={list.error.message} onRetry={() => list.refetch()} />
@@ -174,6 +178,7 @@ function RowMenu({
   onAction: (action: FundraiserAction) => void;
 }) {
   const actions = text.rowActions;
+  const viewOnly = useViewOnly();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -185,21 +190,25 @@ function RowMenu({
       />
       <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href={`/fundraisers/${row.id}`} />}>{actions.edit}</DropdownMenuItem>
+          <DropdownMenuItem render={<Link href={`/fundraisers/${row.id}`} />}>{viewOnly ? copy.common.openPage : actions.edit}</DropdownMenuItem>
           {live ? (
             <DropdownMenuItem render={<a href={PUBLIC_FUNDRAISER_URL} target="_blank" rel="noopener noreferrer" />}>
               {actions.view}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuSeparator />
-          {row.status === "live" ? (
-            <DropdownMenuItem onClick={() => onAction("end")}>{actions.end}</DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onClick={() => onAction("publish")}>{actions.publish}</DropdownMenuItem>
+          {viewOnly ? null : (
+            <>
+              <DropdownMenuSeparator />
+              {row.status === "live" ? (
+                <DropdownMenuItem onClick={() => onAction("end")}>{actions.end}</DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => onAction("publish")}>{actions.publish}</DropdownMenuItem>
+              )}
+              <DropdownMenuItem variant="destructive" onClick={() => onAction("delete")}>
+                {actions.delete}
+              </DropdownMenuItem>
+            </>
           )}
-          <DropdownMenuItem variant="destructive" onClick={() => onAction("delete")}>
-            {actions.delete}
-          </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
