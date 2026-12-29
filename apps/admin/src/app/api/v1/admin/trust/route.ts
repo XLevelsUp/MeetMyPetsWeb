@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/dal";
-import { TRUST_ROLES } from "@/lib/roles";
+import { TRUST_VIEW_ROLES } from "@/lib/roles";
 import { listTrustQueue } from "@/lib/trust";
 import { trustQuerySchema } from "@/lib/trust-contract";
 import { apiError } from "@/lib/api-errors";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * on it is narrower; see the [id] route.
  */
 export async function GET(request: NextRequest) {
-  const session = await requireRole(...TRUST_ROLES);
+  const session = await requireRole(...TRUST_VIEW_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError(

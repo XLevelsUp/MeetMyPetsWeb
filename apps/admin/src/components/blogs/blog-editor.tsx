@@ -13,6 +13,7 @@ import { RichTextEditor } from "@/components/blogs/rich-text-editor";
 import { useConfirmLeave, useUnsavedChanges } from "@/components/providers/dialog-provider";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { TimePicker } from "@/components/shared/time-picker";
+import { useViewOnly, ViewOnlyFieldset } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -188,6 +189,7 @@ function EditorForm({ post }: { post: BlogPost | null }) {
   const act = useBlogAction();
   const categories = useBlogCategories();
   const createCategory = useCreateBlogCategory();
+  const viewOnly = useViewOnly();
 
   const [id, setId] = useState<string | null>(post?.id ?? null);
   const [status, setStatus] = useState<BlogStatus>(post?.status ?? "draft");
@@ -286,7 +288,7 @@ function EditorForm({ post }: { post: BlogPost | null }) {
           <ArrowLeft className="mr-1 size-4" aria-hidden="true" />
           {text.editor.back}
         </Button>
-        <h1 className="font-heading text-2xl font-semibold">{id ? text.editor.editTitle : text.editor.newTitle}</h1>
+        <h1 className="font-heading text-2xl font-semibold">{viewOnly ? text.editor.viewTitle : id ? text.editor.editTitle : text.editor.newTitle}</h1>
         <BlogStatusBadge status={status} />
         {dirty ? <span className="text-xs text-amber-600 dark:text-amber-400">{text.editor.unsaved}</span> : null}
         {post?.lastEditedBy ? (
@@ -305,7 +307,7 @@ function EditorForm({ post }: { post: BlogPost | null }) {
               {text.editor.viewLive}
             </Button>
           ) : null}
-          {id ? (
+          {id && !viewOnly ? (
             <Button
               variant="outline"
               title={dirty ? text.editor.previewHint : undefined}
@@ -315,7 +317,7 @@ function EditorForm({ post }: { post: BlogPost | null }) {
               {text.editor.preview}
             </Button>
           ) : null}
-          {isPublished ? (
+          {viewOnly ? null : isPublished ? (
             <>
               <Button variant="outline" disabled={busy} onClick={() => setPending("unpublish")}>
                 {text.editor.unpublish}
@@ -344,254 +346,256 @@ function EditorForm({ post }: { post: BlogPost | null }) {
       ) : null}
 
       {/* items-stretch, so both columns run to the taller one's full height. */}
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Main column */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.content}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field id="blog-title" label={f.title} counter={<Counter value={draft.title} max={BLOG_LIMITS.title} />}>
-                <Input
-                  id="blog-title"
-                  value={draft.title}
-                  maxLength={BLOG_LIMITS.title}
-                  onChange={(event) => set("title", event.target.value)}
-                  className="text-base font-medium"
-                />
-              </Field>
-
-              <Field
-                id="blog-slug"
-                label={f.slug}
-                hint={slugTouched ? (isPublished || post?.publishedAt ? f.slugHint : undefined) : f.slugAuto}
-              >
-                <div className="flex items-center rounded-md border focus-within:ring-2 focus-within:ring-ring">
-                  <span className="pl-3 font-mono text-xs text-muted-foreground">/blog/</span>
+      <ViewOnlyFieldset>
+        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          {/* Main column */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.content}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field id="blog-title" label={f.title} counter={<Counter value={draft.title} max={BLOG_LIMITS.title} />}>
                   <Input
-                    id="blog-slug"
-                    value={draft.slug}
-                    maxLength={BLOG_LIMITS.slug}
-                    onChange={(event) => {
-                      setSlugTouched(true);
-                      set("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
-                    }}
-                    onBlur={() => set("slug", slugify(draft.slug))}
-                    className="border-0 font-mono text-sm shadow-none focus-visible:ring-0"
+                    id="blog-title"
+                    value={draft.title}
+                    maxLength={BLOG_LIMITS.title}
+                    onChange={(event) => set("title", event.target.value)}
+                    className="text-base font-medium"
                   />
-                </div>
-              </Field>
+                </Field>
 
-              <Field
-                id="blog-excerpt"
-                label={f.excerpt}
-                hint={f.excerptHint}
-                counter={<Counter value={draft.excerpt} max={BLOG_LIMITS.excerpt} guide={SEO_GUIDE.description} />}
-              >
-                <Textarea
+                <Field
+                  id="blog-slug"
+                  label={f.slug}
+                  hint={slugTouched ? (isPublished || post?.publishedAt ? f.slugHint : undefined) : f.slugAuto}
+                >
+                  <div className="flex items-center rounded-md border focus-within:ring-2 focus-within:ring-ring">
+                    <span className="pl-3 font-mono text-xs text-muted-foreground">/blog/</span>
+                    <Input
+                      id="blog-slug"
+                      value={draft.slug}
+                      maxLength={BLOG_LIMITS.slug}
+                      onChange={(event) => {
+                        setSlugTouched(true);
+                        set("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                      }}
+                      onBlur={() => set("slug", slugify(draft.slug))}
+                      className="border-0 font-mono text-sm shadow-none focus-visible:ring-0"
+                    />
+                  </div>
+                </Field>
+
+                <Field
                   id="blog-excerpt"
-                  rows={3}
-                  value={draft.excerpt}
-                  maxLength={BLOG_LIMITS.excerpt}
-                  onChange={(event) => set("excerpt", event.target.value)}
-                />
-              </Field>
+                  label={f.excerpt}
+                  hint={f.excerptHint}
+                  counter={<Counter value={draft.excerpt} max={BLOG_LIMITS.excerpt} guide={SEO_GUIDE.description} />}
+                >
+                  <Textarea
+                    id="blog-excerpt"
+                    rows={3}
+                    value={draft.excerpt}
+                    maxLength={BLOG_LIMITS.excerpt}
+                    onChange={(event) => set("excerpt", event.target.value)}
+                  />
+                </Field>
 
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span id="blog-body-label" className="text-sm font-medium">
-                    {f.body}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {f.words.replace("{n}", String(words)).replace("{m}", String(minutes))}
-                  </span>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span id="blog-body-label" className="text-sm font-medium">
+                      {f.body}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {f.words.replace("{n}", String(words)).replace("{m}", String(minutes))}
+                    </span>
+                  </div>
+                  <RichTextEditor
+                    id="blog-body"
+                    labelledBy="blog-body-label"
+                    initialContent={draft.content}
+                    onChange={(doc) => set("content", doc)}
+                    onUploadImage={uploadBlogImage}
+                  />
                 </div>
-                <RichTextEditor
-                  id="blog-body"
-                  labelledBy="blog-body-label"
-                  initialContent={draft.content}
-                  onChange={(doc) => set("content", doc)}
-                  onUploadImage={uploadBlogImage}
-                />
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
 
-          {/* Last card in the column: grows to take up any slack the side column leaves. */}
-          <Card className="lg:flex-1">
-            <CardHeader>
-              <CardTitle>{text.editor.sections.faq}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FaqEditor value={draft.faq} onChange={(faq) => set("faq", faq)} />
-            </CardContent>
-          </Card>
-        </div>
+            {/* Last card in the column: grows to take up any slack the side column leaves. */}
+            <Card className="lg:flex-1">
+              <CardHeader>
+                <CardTitle>{text.editor.sections.faq}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <FaqEditor value={draft.faq} onChange={(faq) => set("faq", faq)} />
+              </CardContent>
+            </Card>
+          </div>
 
-        {/* Side column */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.details}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field id="blog-category" label={f.category}>
-                <Select value={draft.categoryId} onValueChange={(value) => set("categoryId", value ?? NO_CATEGORY)}>
-                  <SelectTrigger id="blog-category" className="w-full">
-                    <SelectValue>
-                      {(value: string) =>
-                        categories.data?.find((category) => category.id === value)?.name ?? f.noCategory
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_CATEGORY}>{f.noCategory}</SelectItem>
-                    {(categories.data ?? []).map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="flex gap-2">
+          {/* Side column */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.details}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field id="blog-category" label={f.category}>
+                  <Select value={draft.categoryId} onValueChange={(value) => set("categoryId", value ?? NO_CATEGORY)}>
+                    <SelectTrigger id="blog-category" className="w-full">
+                      <SelectValue>
+                        {(value: string) =>
+                          categories.data?.find((category) => category.id === value)?.name ?? f.noCategory
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_CATEGORY}>{f.noCategory}</SelectItem>
+                      {(categories.data ?? []).map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className={viewOnly ? "hidden" : "flex gap-2"}>
+                    <Input
+                      aria-label={f.newCategory}
+                      placeholder={f.newCategoryPlaceholder}
+                      value={newCategory}
+                      maxLength={80}
+                      onChange={(event) => setNewCategory(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void addCategory();
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!newCategory.trim() || createCategory.isPending}
+                      onClick={() => void addCategory()}
+                    >
+                      {f.add}
+                    </Button>
+                  </div>
+                </Field>
+
+                <Field id="blog-tags" label={f.tags} hint={f.tagsHint}>
+                  <Input id="blog-tags" value={draft.tags} onChange={(event) => set("tags", event.target.value)} />
+                </Field>
+
+                <Field id="blog-author" label={f.author} hint={f.authorHint}>
                   <Input
-                    aria-label={f.newCategory}
-                    placeholder={f.newCategoryPlaceholder}
-                    value={newCategory}
-                    maxLength={80}
-                    onChange={(event) => setNewCategory(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void addCategory();
-                      }
-                    }}
+                    id="blog-author"
+                    value={draft.authorName}
+                    maxLength={BLOG_LIMITS.author}
+                    onChange={(event) => set("authorName", event.target.value)}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!newCategory.trim() || createCategory.isPending}
-                    onClick={() => void addCategory()}
-                  >
-                    {f.add}
-                  </Button>
-                </div>
-              </Field>
+                </Field>
 
-              <Field id="blog-tags" label={f.tags} hint={f.tagsHint}>
-                <Input id="blog-tags" value={draft.tags} onChange={(event) => set("tags", event.target.value)} />
-              </Field>
+                {/* Empty stamps the publish moment; a value back- or post-dates it. */}
+                <Field id="blog-published-at" label={f.publishedAt} hint={f.publishedAtHint}>
+                  <TimePicker
+                    id="blog-published-at"
+                    value={draft.publishedAt}
+                    onChange={(next) => set("publishedAt", next)}
+                    clearable
+                  />
+                </Field>
+              </CardContent>
+            </Card>
 
-              <Field id="blog-author" label={f.author} hint={f.authorHint}>
-                <Input
-                  id="blog-author"
-                  value={draft.authorName}
-                  maxLength={BLOG_LIMITS.author}
-                  onChange={(event) => set("authorName", event.target.value)}
-                />
-              </Field>
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.image}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <ImageField id="blog-featured-image" value={draft.featuredImage} onChange={(url) => set("featuredImage", url)} />
+                <Field id="blog-image-alt" label={f.imageAlt} hint={f.imageAltHint}>
+                  <Input
+                    id="blog-image-alt"
+                    value={draft.featuredImageAlt}
+                    maxLength={BLOG_LIMITS.alt}
+                    onChange={(event) => set("featuredImageAlt", event.target.value)}
+                  />
+                </Field>
+                <Field id="blog-image-caption" label={f.caption}>
+                  <Input
+                    id="blog-image-caption"
+                    value={draft.featuredImageCaption}
+                    maxLength={BLOG_LIMITS.caption}
+                    onChange={(event) => set("featuredImageCaption", event.target.value)}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
 
-              {/* Empty stamps the publish moment; a value back- or post-dates it. */}
-              <Field id="blog-published-at" label={f.publishedAt} hint={f.publishedAtHint}>
-                <TimePicker
-                  id="blog-published-at"
-                  value={draft.publishedAt}
-                  onChange={(next) => set("publishedAt", next)}
-                  clearable
-                />
-              </Field>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.image}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <ImageField id="blog-featured-image" value={draft.featuredImage} onChange={(url) => set("featuredImage", url)} />
-              <Field id="blog-image-alt" label={f.imageAlt} hint={f.imageAltHint}>
-                <Input
-                  id="blog-image-alt"
-                  value={draft.featuredImageAlt}
-                  maxLength={BLOG_LIMITS.alt}
-                  onChange={(event) => set("featuredImageAlt", event.target.value)}
-                />
-              </Field>
-              <Field id="blog-image-caption" label={f.caption}>
-                <Input
-                  id="blog-image-caption"
-                  value={draft.featuredImageCaption}
-                  maxLength={BLOG_LIMITS.caption}
-                  onChange={(event) => set("featuredImageCaption", event.target.value)}
-                />
-              </Field>
-            </CardContent>
-          </Card>
-
-          {/* Last card in the column: grows to take up any slack the main column leaves. */}
-          <Card className="lg:flex-1">
-            <CardHeader>
-              <CardTitle>{text.editor.sections.seo}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field
-                id="blog-seo-title"
-                label={f.seoTitle}
-                hint={f.seoTitleHint}
-                counter={<Counter value={draft.seoTitle || draft.title} max={BLOG_LIMITS.seoTitle} guide={SEO_GUIDE.title} />}
-              >
-                <Input
+            {/* Last card in the column: grows to take up any slack the main column leaves. */}
+            <Card className="lg:flex-1">
+              <CardHeader>
+                <CardTitle>{text.editor.sections.seo}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field
                   id="blog-seo-title"
-                  value={draft.seoTitle}
-                  placeholder={draft.title}
-                  maxLength={BLOG_LIMITS.seoTitle}
-                  onChange={(event) => set("seoTitle", event.target.value)}
-                />
-              </Field>
-              <Field
-                id="blog-seo-description"
-                label={f.seoDescription}
-                hint={f.seoDescriptionHint}
-                counter={
-                  <Counter
-                    value={draft.seoDescription || draft.excerpt}
-                    max={BLOG_LIMITS.seoDescription}
-                    guide={SEO_GUIDE.description}
+                  label={f.seoTitle}
+                  hint={f.seoTitleHint}
+                  counter={<Counter value={draft.seoTitle || draft.title} max={BLOG_LIMITS.seoTitle} guide={SEO_GUIDE.title} />}
+                >
+                  <Input
+                    id="blog-seo-title"
+                    value={draft.seoTitle}
+                    placeholder={draft.title}
+                    maxLength={BLOG_LIMITS.seoTitle}
+                    onChange={(event) => set("seoTitle", event.target.value)}
                   />
-                }
-              >
-                <Textarea
+                </Field>
+                <Field
                   id="blog-seo-description"
-                  rows={3}
-                  value={draft.seoDescription}
-                  placeholder={draft.excerpt}
-                  maxLength={BLOG_LIMITS.seoDescription}
-                  onChange={(event) => set("seoDescription", event.target.value)}
-                />
-              </Field>
-              <Field id="blog-og-image" label={f.ogImage} hint={f.ogImageHint}>
-                <ImageField id="blog-og-image" value={draft.ogImage} onChange={(url) => set("ogImage", url)} />
-              </Field>
-              <Field id="blog-canonical" label={f.canonical} hint={f.canonicalHint}>
-                <Input
-                  id="blog-canonical"
-                  type="url"
-                  value={draft.canonicalUrl}
-                  placeholder={`https://meetmypets.app/blog/${draft.slug || "…"}/`}
-                  onChange={(event) => set("canonicalUrl", event.target.value)}
-                />
-              </Field>
-            </CardContent>
-          </Card>
+                  label={f.seoDescription}
+                  hint={f.seoDescriptionHint}
+                  counter={
+                    <Counter
+                      value={draft.seoDescription || draft.excerpt}
+                      max={BLOG_LIMITS.seoDescription}
+                      guide={SEO_GUIDE.description}
+                    />
+                  }
+                >
+                  <Textarea
+                    id="blog-seo-description"
+                    rows={3}
+                    value={draft.seoDescription}
+                    placeholder={draft.excerpt}
+                    maxLength={BLOG_LIMITS.seoDescription}
+                    onChange={(event) => set("seoDescription", event.target.value)}
+                  />
+                </Field>
+                <Field id="blog-og-image" label={f.ogImage} hint={f.ogImageHint}>
+                  <ImageField id="blog-og-image" value={draft.ogImage} onChange={(url) => set("ogImage", url)} />
+                </Field>
+                <Field id="blog-canonical" label={f.canonical} hint={f.canonicalHint}>
+                  <Input
+                    id="blog-canonical"
+                    type="url"
+                    value={draft.canonicalUrl}
+                    placeholder={`https://meetmypets.app/blog/${draft.slug || "…"}/`}
+                    onChange={(event) => set("canonicalUrl", event.target.value)}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
 
-          {id ? (
-            <Button variant="destructive" disabled={busy} onClick={() => setPending("delete")}>
-              {text.rowActions.delete}
-            </Button>
-          ) : null}
+            {id && !viewOnly ? (
+              <Button variant="destructive" disabled={busy} onClick={() => setPending("delete")}>
+                {text.rowActions.delete}
+              </Button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </ViewOnlyFieldset>
 
       {pending ? (
         <BlogActionDialog

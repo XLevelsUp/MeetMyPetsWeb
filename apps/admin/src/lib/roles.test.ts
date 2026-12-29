@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { adminNav, navForRole } from "@/config/admin";
+import * as roles from "@/lib/roles";
 import {
   BLOG_ROLES,
   ADMIN_ROLES,
   TEAM_MESSAGE_ROLES,
   USER_ACTION_ROLES,
   canAct,
+  isViewOnly,
   type AdminRole,
   type UserAction,
 } from "@/lib/roles";
@@ -45,6 +47,21 @@ describe("canAct", () => {
     for (const action of ACTIONS) {
       expect(canAct("support", action), action).toBe(false);
     }
+  });
+});
+
+describe("observer", () => {
+  it("has no moderation action and is the only view-only role", () => {
+    for (const action of ACTIONS) expect(canAct("observer", action), action).toBe(false);
+    expect(ADMIN_ROLES.filter(isViewOnly)).toEqual(["observer"]);
+  });
+
+  it("is in the view lists and in no other list", () => {
+    const lists = Object.entries(roles).filter(([name, value]) => name.endsWith("_ROLES") && name !== "ADMIN_ROLES" && Array.isArray(value));
+    for (const [name, value] of lists) {
+      expect((value as AdminRole[]).includes("observer"), name).toBe(name.endsWith("_VIEW_ROLES"));
+    }
+    expect(lists.length).toBeGreaterThan(15);
   });
 });
 
@@ -89,6 +106,10 @@ describe("navForRole", () => {
       "Audit Logs",
     ]);
     expect(labels("moderator")).not.toContain("Settings");
+  });
+
+  it("shows an observer what a moderator sees, minus Team Messages and Audit Logs", () => {
+    expect(labels("observer")).toEqual(labels("moderator").filter((label) => !["Team Messages", "Audit Logs"].includes(label)));
   });
 
   it("shows a super_admin every enabled entry", () => {

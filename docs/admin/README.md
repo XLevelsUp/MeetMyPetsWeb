@@ -53,7 +53,8 @@ Key decisions (made in the approved Phase 1 plan; do not silently reverse):
   - `apps/admin/src/lib/dal.ts` — *authoritative* `verifySession()` /
     `requireRole()` via server-verified `auth.getUser()`. Every gated layout
     and API route calls it.
-- **Roles**: `super_admin` | `moderator` | `support`, stored in Supabase
+- **Roles**: `super_admin` | `moderator` | `support` | `observer` (view only: see
+  `*_VIEW_ROLES` and `isViewOnly` in `lib/roles.ts`), stored in Supabase
   `app_metadata.role` (never `user_metadata` — user-editable). Note the
   FastAPI side has a *second* role system (`identity.accounts.is_platform_admin
   /_moderator`) that is currently disconnected; merging them is an open

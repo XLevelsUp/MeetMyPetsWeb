@@ -3,6 +3,7 @@
 import { Film, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/config/admin";
 import { uploadFundraiserVideo } from "@/hooks/use-fundraisers";
@@ -14,6 +15,7 @@ const m = copy.fundraisers.editor.media;
 export function VideoField({ id, value, onChange }: { id: string; value: string | null; onChange: (url: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const viewOnly = useViewOnly();
   const [error, setError] = useState<string | null>(null);
 
   async function handle(file: File | undefined) {
@@ -59,7 +61,7 @@ export function VideoField({ id, value, onChange }: { id: string; value: string 
           <span className="text-xs text-muted-foreground tabular-nums">{m.uploadingVideo.replace("{pct}", String(progress))}</span>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className={viewOnly ? "hidden" : "flex flex-wrap gap-2"}>
         <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => input.current?.click()}>
           {value ? m.replaceVideo : m.uploadVideo}
         </Button>

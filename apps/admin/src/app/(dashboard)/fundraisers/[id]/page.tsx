@@ -2,11 +2,11 @@ import { redirect } from "next/navigation";
 
 import { FundraiserEditor } from "@/components/fundraisers/fundraiser-editor";
 import { requireRole } from "@/lib/dal";
-import { FUNDRAISER_ROLES } from "@/lib/roles";
+import { FUNDRAISER_VIEW_ROLES } from "@/lib/roles";
 
 // The campaign is fetched client-side through the gated API, like every other detail screen.
 export default async function EditFundraiserPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await requireRole(...FUNDRAISER_ROLES);
+  const session = await requireRole(...FUNDRAISER_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   const { id } = await params;

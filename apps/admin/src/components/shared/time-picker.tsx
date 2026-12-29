@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { copy } from "@/config/admin";
@@ -35,6 +36,7 @@ export function TimePicker({
 }) {
   const parts = to12Hour(value);
   const hasDate = parts.date !== "";
+  const viewOnly = useViewOnly();
   // An existing time like 10:32 must still be selectable even though the list steps by 5.
   const minutes = MINUTE_STEPS.includes(parts.minute)
     ? MINUTE_STEPS
@@ -98,7 +100,7 @@ export function TimePicker({
         </select>
       </span>
       {/* Outside the time group so it wraps to its own line in a narrow column instead of being cut off. */}
-      {clearable && hasDate ? (
+      {clearable && hasDate && !viewOnly ? (
         <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
           <X className="mr-1 size-3.5" aria-hidden="true" />
           {t.clear}

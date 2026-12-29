@@ -4,13 +4,13 @@ import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
 import { listReports } from "@/lib/reports";
 import { reportsQuerySchema } from "@/lib/reports-contract";
-import { REPORTS_ROLES } from "@/lib/roles";
+import { REPORTS_VIEW_ROLES } from "@/lib/roles";
 import { apiError } from "@/lib/api-errors";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const session = await requireRole(...REPORTS_ROLES);
+  const session = await requireRole(...REPORTS_VIEW_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError(

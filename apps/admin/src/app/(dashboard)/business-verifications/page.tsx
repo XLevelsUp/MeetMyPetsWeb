@@ -9,7 +9,7 @@ import { businessBackPath } from "@/lib/back-link";
 import { reviewQueueQuerySchema } from "@/lib/business-review-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 // Business Verification: the review queue (oldest first) with the selected business's review below.
 export default async function BusinessVerificationsPage({
@@ -17,7 +17,7 @@ export default async function BusinessVerificationsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   const raw = await searchParams;

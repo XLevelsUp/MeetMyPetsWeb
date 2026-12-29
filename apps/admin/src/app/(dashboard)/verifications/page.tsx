@@ -4,7 +4,7 @@ import { VerificationsQueue } from "@/components/verifications/verifications-que
 import { copy } from "@/config/admin";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { VERIFICATION_ROLES } from "@/lib/roles";
+import { VERIFICATION_VIEW_ROLES } from "@/lib/roles";
 import { certificatesQuerySchema } from "@/lib/verifications-contract";
 
 /**
@@ -22,7 +22,7 @@ export default async function VerificationsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await requireRole(...VERIFICATION_ROLES);
+  const session = await requireRole(...VERIFICATION_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   // Flatten the repeated-key form that URLSearchParams would otherwise reject.

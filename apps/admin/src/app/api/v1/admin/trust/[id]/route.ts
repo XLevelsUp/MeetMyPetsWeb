@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireRole } from "@/lib/dal";
-import { TRUST_ROLES, USER_ACTION_ROLES } from "@/lib/roles";
+import { TRUST_VIEW_ROLES, USER_ACTION_ROLES } from "@/lib/roles";
 import { banPetPermanently, getTrustLedger, restoreTrust } from "@/lib/trust";
 import { trustActionSchema } from "@/lib/trust-contract";
 import { apiError } from "@/lib/api-errors";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** The ledger is evidence — same audience as the queue itself. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await requireRole(...TRUST_ROLES);
+  const session = await requireRole(...TRUST_VIEW_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError(

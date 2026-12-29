@@ -10,6 +10,7 @@ import { FilterSelect } from "@/components/users/filter-select";
 import { Pagination } from "@/components/shared/pagination";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { SortableHead } from "@/components/shared/sortable-head";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -63,6 +64,7 @@ export function BlogsTable({ initialQuery }: { initialQuery: BlogListQuery }) {
   const posts = useBlogPosts(query);
   const categories = useBlogCategories();
   const act = useBlogAction();
+  const viewOnly = useViewOnly();
 
   // Debounced search, same shape as ListToolbar: the input owns its value and
   // only commits to the query once typing pauses.
@@ -139,10 +141,12 @@ export function BlogsTable({ initialQuery }: { initialQuery: BlogListQuery }) {
             {text.filters.clear}
           </Button>
         ) : null}
-        <Button className="ml-auto" data-filter-wide render={<Link href="/blogs/new" />}>
-          <Plus className="mr-1 size-4" aria-hidden="true" />
-          {text.create}
-        </Button>
+        {viewOnly ? null : (
+          <Button className="ml-auto" data-filter-wide render={<Link href="/blogs/new" />}>
+            <Plus className="mr-1 size-4" aria-hidden="true" />
+            {text.create}
+          </Button>
+        )}
       </div>
 
       {posts.isError ? (
@@ -285,6 +289,7 @@ export function BlogsTable({ initialQuery }: { initialQuery: BlogListQuery }) {
 
 function RowMenu({ post, onAction }: { post: BlogSummary; onAction: (action: BlogAction) => void }) {
   const actions = text.rowActions;
+  const viewOnly = useViewOnly();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -296,23 +301,27 @@ function RowMenu({ post, onAction }: { post: BlogSummary; onAction: (action: Blo
       />
       <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href={`/blogs/${post.id}`} />}>{actions.edit}</DropdownMenuItem>
+          <DropdownMenuItem render={<Link href={`/blogs/${post.id}`} />}>{viewOnly ? copy.common.openPage : actions.edit}</DropdownMenuItem>
           {post.status === "published" ? (
             <DropdownMenuItem render={<a href={post.publicUrl} target="_blank" rel="noopener noreferrer" />}>
               {actions.view}
             </DropdownMenuItem>
-          ) : (
+          ) : viewOnly ? null : (
             <DropdownMenuItem onClick={() => void openPreview(post.id)}>{actions.preview}</DropdownMenuItem>
           )}
-          <DropdownMenuSeparator />
-          {post.status === "published" ? (
-            <DropdownMenuItem onClick={() => onAction("unpublish")}>{actions.unpublish}</DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onClick={() => onAction("publish")}>{actions.publish}</DropdownMenuItem>
+          {viewOnly ? null : (
+            <>
+              <DropdownMenuSeparator />
+              {post.status === "published" ? (
+                <DropdownMenuItem onClick={() => onAction("unpublish")}>{actions.unpublish}</DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => onAction("publish")}>{actions.publish}</DropdownMenuItem>
+              )}
+              <DropdownMenuItem variant="destructive" onClick={() => onAction("delete")}>
+                {actions.delete}
+              </DropdownMenuItem>
+            </>
           )}
-          <DropdownMenuItem variant="destructive" onClick={() => onAction("delete")}>
-            {actions.delete}
-          </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

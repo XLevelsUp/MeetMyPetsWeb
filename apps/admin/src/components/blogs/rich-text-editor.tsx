@@ -31,6 +31,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { usePrompt } from "@/components/providers/dialog-provider";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { copy } from "@/config/admin";
@@ -232,11 +233,13 @@ export function RichTextEditor({
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const viewOnly = useViewOnly();
   const prompt = usePrompt();
 
   const editor = useEditor({
     extensions: extensions(),
     content: initialContent,
+    editable: !viewOnly,
     // SSR-rendered page: let the client create the editor after hydration.
     immediatelyRender: false,
     // The toolbar reflects the selection (active marks, undo availability).
@@ -246,6 +249,7 @@ export function RichTextEditor({
         id,
         "aria-labelledby": labelledBy,
         "aria-multiline": "true",
+        "aria-readonly": String(viewOnly),
         role: "textbox",
         class: `blog-editor-content ${minHeightClass} px-4 py-3 focus:outline-none`,
       },
@@ -270,7 +274,7 @@ export function RichTextEditor({
 
   return (
     <div className={cn("overflow-hidden rounded-lg border bg-background", !editor && "animate-pulse")}>
-      {editor ? (
+      {editor && !viewOnly ? (
         <Toolbar editor={editor} uploading={uploading} onPickImage={() => fileInput.current?.click()} />
       ) : null}
       <EditorContent editor={editor} />

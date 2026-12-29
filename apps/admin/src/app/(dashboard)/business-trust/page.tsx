@@ -4,11 +4,11 @@ import { BusinessTrust } from "@/components/business-trust/business-trust";
 import { businessTrustQuerySchema } from "@/lib/business-trust-contract";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 // Business Trust Review: businesses the backend's automatic score has warned or banned.
 export default async function BusinessTrustPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) redirect("/");
   const raw = await searchParams;
   const params = new URLSearchParams();

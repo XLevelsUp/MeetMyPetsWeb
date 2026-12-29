@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { blogSession, failureResponse, readJson } from "@/lib/blog-api";
+import { blogSession, blogViewSession, failureResponse, readJson } from "@/lib/blog-api";
 import { blogCategoryInputSchema } from "@/lib/blog-contract";
 import { createBlogCategory, listBlogCategories } from "@/lib/blogs";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const gate = await blogSession();
+  const gate = await blogViewSession();
   if (!gate.ok) return gate.response;
 
   const result = await listBlogCategories();

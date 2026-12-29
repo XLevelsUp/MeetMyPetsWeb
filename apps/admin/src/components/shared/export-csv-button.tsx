@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Spinner } from "@/components/shared/spinner";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/config/admin";
 import { MAX_PAGE_SIZE, queryToSearchParams } from "@/lib/contract-shared";
@@ -35,6 +36,7 @@ export function ExportCsvButton<TQuery extends object, TRow>({
   parse: (json: unknown) => { items: TRow[]; total: number };
 }) {
   const [busy, setBusy] = useState(false);
+  const viewOnly = useViewOnly();
 
   const run = async () => {
     setBusy(true);
@@ -67,6 +69,8 @@ export function ExportCsvButton<TQuery extends object, TRow>({
       setBusy(false);
     }
   };
+
+  if (viewOnly) return null;
 
   return (
     <Button variant="outline" onClick={run} disabled={busy} nativeButton className="gap-2 max-sm:w-full">

@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { FundraisersTable } from "@/components/fundraisers/fundraisers-table";
 import { copy } from "@/config/admin";
 import { requireRole } from "@/lib/dal";
-import { FUNDRAISER_ROLES } from "@/lib/roles";
+import { FUNDRAISER_VIEW_ROLES } from "@/lib/roles";
 
 export default async function FundraisersPage() {
-  const session = await requireRole(...FUNDRAISER_ROLES);
+  const session = await requireRole(...FUNDRAISER_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   return (

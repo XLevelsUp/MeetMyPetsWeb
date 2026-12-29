@@ -2,11 +2,11 @@ import { redirect } from "next/navigation";
 
 import { BusinessDetail } from "@/components/businesses/business-detail";
 import { requireRole } from "@/lib/dal";
-import { BUSINESS_ROLES } from "@/lib/roles";
+import { BUSINESS_VIEW_ROLES } from "@/lib/roles";
 
 // Next 16: route params are async.
 export default async function BusinessDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await requireRole(...BUSINESS_ROLES);
+  const session = await requireRole(...BUSINESS_VIEW_ROLES);
   if (!session.ok) redirect("/");
 
   const { id } = await params;

@@ -5,7 +5,7 @@ import { parseTimeZone, resolveRange } from "@/lib/analytics-constants";
 import { fetchAnalyticsSummary } from "@/lib/analytics";
 import { searchParamsToQuery } from "@/lib/contract-shared";
 import { requireRole } from "@/lib/dal";
-import { ANALYTICS_ROLES } from "@/lib/roles";
+import { ANALYTICS_VIEW_ROLES } from "@/lib/roles";
 import { apiError } from "@/lib/api-errors";
 
 // Touches auth cookies on every hit — never cacheable.
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   // Authoritative RBAC — the proxy's 401 is only the optimistic first line.
-  const session = await requireRole(...ANALYTICS_ROLES);
+  const session = await requireRole(...ANALYTICS_VIEW_ROLES);
   if (!session.ok) {
     const status = session.reason === "unauthenticated" ? 401 : 403;
     return apiError(

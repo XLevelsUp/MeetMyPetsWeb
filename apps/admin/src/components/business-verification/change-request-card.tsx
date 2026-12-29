@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { ReasonDialog } from "@/components/business-verification/reason-dialog";
 import { formatWhen } from "@/components/verifications/verification-format";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { SectionTitle } from "@/components/businesses/section-title";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -22,6 +23,7 @@ const none = copy.dashboard.noData;
 // The owner's request to change locked details, shown as before → after, with Accept / Reject.
 export function ChangeRequestCard({ request, documents }: { request: ChangeRequest; documents: BusinessReview["documents"] }) {
   const decide = useDecideChangeRequest();
+  const viewOnly = useViewOnly();
   const [action, setAction] = useState<"accept" | "reject" | null>(null);
   const attached = documents.filter((d) => request.documentIds.includes(d.id)).map((d) => docTypes[d.type] ?? d.type);
   const d = action === "accept" ? dialogs.acceptChange : dialogs.rejectChange;
@@ -68,16 +70,18 @@ export function ChangeRequestCard({ request, documents }: { request: ChangeReque
 
         {attached.length > 0 ? <p className="text-xs text-muted-foreground">{text.documents.replace("{list}", attached.join(", "))}</p> : null}
 
-        <div className="flex flex-wrap gap-2">
-          <Button variant="approve" onClick={() => setAction("accept")}>
-            <CheckCircle2 className="size-4" aria-hidden="true" />
-            {text.accept}
-          </Button>
-          <Button variant="reject" onClick={() => setAction("reject")}>
-            <XCircle className="size-4" aria-hidden="true" />
-            {text.reject}
-          </Button>
-        </div>
+        {viewOnly ? null : (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="approve" onClick={() => setAction("accept")}>
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              {text.accept}
+            </Button>
+            <Button variant="reject" onClick={() => setAction("reject")}>
+              <XCircle className="size-4" aria-hidden="true" />
+              {text.reject}
+            </Button>
+          </div>
+        )}
       </CardContent>
 
       {action ? (

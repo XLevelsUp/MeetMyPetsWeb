@@ -18,6 +18,7 @@ import { useConfirmLeave, useUnsavedChanges } from "@/components/providers/dialo
 import { uploadBlogImage } from "@/hooks/use-blogs";
 import { QueryErrorCard } from "@/components/shared/query-error-card";
 import { TimePicker } from "@/components/shared/time-picker";
+import { useViewOnly, ViewOnlyFieldset } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -236,6 +237,7 @@ function EditorForm({ row }: { row: Fundraiser | null }) {
   const router = useRouter();
   const save = useSaveFundraiser();
   const act = useFundraiserAction();
+  const viewOnly = useViewOnly();
 
   const [id, setId] = useState<string | null>(row?.id ?? null);
   const [status, setStatus] = useState<FundraiserStatus>(row?.status ?? "draft");
@@ -314,7 +316,7 @@ function EditorForm({ row }: { row: Fundraiser | null }) {
           <ArrowLeft className="mr-1 size-4" aria-hidden="true" />
           {text.editor.back}
         </Button>
-        <h1 className="font-heading text-2xl font-semibold">{id ? text.editor.editTitle : text.editor.newTitle}</h1>
+        <h1 className="font-heading text-2xl font-semibold">{viewOnly ? text.editor.viewTitle : id ? text.editor.editTitle : text.editor.newTitle}</h1>
         <FundraiserStateBadge state={state} />
         {dirty ? <span className="text-xs text-amber-600 dark:text-amber-400">{text.editor.unsaved}</span> : null}
         {row?.lastEditedBy ? (
@@ -330,7 +332,7 @@ function EditorForm({ row }: { row: Fundraiser | null }) {
               {text.editor.viewLive}
             </Button>
           ) : null}
-          {isLive ? (
+          {viewOnly ? null : isLive ? (
             <>
               <Button variant="outline" disabled={busy} onClick={() => setPending("end")}>
                 {text.editor.end}
@@ -362,59 +364,62 @@ function EditorForm({ row }: { row: Fundraiser | null }) {
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.content}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field id="fr-title" label={f.title} required counter={<Counter value={draft.title} max={FUNDRAISER_LIMITS.title} />}>
-                <Input
-                  id="fr-title"
-                  value={draft.title}
-                  maxLength={FUNDRAISER_LIMITS.title}
-                  onChange={(event) => set("title", event.target.value)}
-                  className="text-base font-medium"
-                />
-              </Field>
-              <Field id="fr-cause" label={f.cause} hint={f.causeHint}>
-                <Input
-                  id="fr-cause"
-                  value={draft.cause}
-                  maxLength={FUNDRAISER_LIMITS.cause}
-                  onChange={(event) => set("cause", event.target.value)}
-                />
-              </Field>
-              <Field
-                id="fr-summary"
-                label={f.summary}
-                hint={f.summaryHint}
-                required
-                counter={<Counter value={draft.summary} max={FUNDRAISER_LIMITS.summary} />}
-              >
-                <Textarea
+          <ViewOnlyFieldset>
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.content}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field id="fr-title" label={f.title} required counter={<Counter value={draft.title} max={FUNDRAISER_LIMITS.title} />}>
+                  <Input
+                    id="fr-title"
+                    value={draft.title}
+                    maxLength={FUNDRAISER_LIMITS.title}
+                    onChange={(event) => set("title", event.target.value)}
+                    className="text-base font-medium"
+                  />
+                </Field>
+                <Field id="fr-cause" label={f.cause} hint={f.causeHint}>
+                  <Input
+                    id="fr-cause"
+                    value={draft.cause}
+                    maxLength={FUNDRAISER_LIMITS.cause}
+                    onChange={(event) => set("cause", event.target.value)}
+                  />
+                </Field>
+                <Field
                   id="fr-summary"
-                  rows={3}
-                  value={draft.summary}
-                  maxLength={FUNDRAISER_LIMITS.summary}
-                  onChange={(event) => set("summary", event.target.value)}
-                />
-              </Field>
-              <div className="flex flex-col gap-1.5">
-                <span id="fr-body-label" className="text-sm font-medium">
-                  {f.body}
-                </span>
-                <RichTextEditor
-                  id="fr-body"
-                  labelledBy="fr-body-label"
-                  initialContent={draft.content}
-                  onChange={(doc) => set("content", doc)}
-                  onUploadImage={uploadBlogImage}
-                  minHeightClass="min-h-48"
-                />
-                <p className="text-xs text-muted-foreground">{f.bodyHint}</p>
-              </div>
-            </CardContent>
-          </Card>
+                  label={f.summary}
+                  hint={f.summaryHint}
+                  required
+                  counter={<Counter value={draft.summary} max={FUNDRAISER_LIMITS.summary} />}
+                >
+                  <Textarea
+                    id="fr-summary"
+                    rows={3}
+                    value={draft.summary}
+                    maxLength={FUNDRAISER_LIMITS.summary}
+                    onChange={(event) => set("summary", event.target.value)}
+                  />
+                </Field>
+                <div className="flex flex-col gap-1.5">
+                  <span id="fr-body-label" className="text-sm font-medium">
+                    {f.body}
+                  </span>
+                  <RichTextEditor
+                    id="fr-body"
+                    labelledBy="fr-body-label"
+                    initialContent={draft.content}
+                    onChange={(doc) => set("content", doc)}
+                    onUploadImage={uploadBlogImage}
+                    minHeightClass="min-h-48"
+                  />
+                  <p className="text-xs text-muted-foreground">{f.bodyHint}</p>
+                </div>
+              </CardContent>
+            </Card>
+
+          </ViewOnlyFieldset>
 
           <Card>
             {/* Device switch sits top-right, on the title line; shown only for photos. */}
@@ -442,209 +447,214 @@ function EditorForm({ row }: { row: Fundraiser | null }) {
                 </div>
               ) : null}
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field id="fr-media-type" label={m.typeLabel} hint={m.typeHint}>
-                <div id="fr-media-type" role="radiogroup" className="grid grid-cols-2 gap-2">
-                  {MEDIA_TYPES.map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      role="radio"
-                      aria-checked={draft.mediaType === type}
-                      onClick={() => set("mediaType", type)}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-                        draft.mediaType === type
-                          ? "border-primary bg-primary/10 text-foreground"
-                          : "text-muted-foreground hover:bg-muted/50"
-                      }`}
-                    >
-                      {type === "image" ? <ImageIcon className="size-4" aria-hidden="true" /> : <Film className="size-4" aria-hidden="true" />}
-                      {type === "image" ? m.photos : m.video}
-                    </button>
-                  ))}
-                </div>
-              </Field>
+            <ViewOnlyFieldset>
+              <CardContent className="flex flex-col gap-4">
+                <Field id="fr-media-type" label={m.typeLabel} hint={m.typeHint}>
+                  <div id="fr-media-type" role="radiogroup" className="grid grid-cols-2 gap-2">
+                    {MEDIA_TYPES.map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        role="radio"
+                        aria-checked={draft.mediaType === type}
+                        onClick={() => set("mediaType", type)}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+                          draft.mediaType === type
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "text-muted-foreground hover:bg-muted/50"
+                        }`}
+                      >
+                        {type === "image" ? <ImageIcon className="size-4" aria-hidden="true" /> : <Film className="size-4" aria-hidden="true" />}
+                        {type === "image" ? m.photos : m.video}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
 
-              {draft.mediaType === "image" ? (
-                <>
-                  <ImageField
-                    key={slot}
-                    id={`fr-image-${slot}`}
-                    value={draft[SLOT_FIELD[slot]]}
-                    onChange={(url) => set(SLOT_FIELD[slot], url)}
-                    fit="contain"
-                    aspectClass={SLOT_ASPECT[slot]}
-                    recommended={IMAGE_SIZES[slot]}
-                  />
-                  <p className="-mt-2 text-xs text-muted-foreground">{m.slotHint}</p>
-                  <Field id="fr-image-alt" label={f.imageAlt} hint={f.imageAltHint}>
-                    <Input
-                      id="fr-image-alt"
-                      value={draft.featuredImageAlt}
-                      maxLength={FUNDRAISER_LIMITS.alt}
-                      onChange={(event) => set("featuredImageAlt", event.target.value)}
+                {draft.mediaType === "image" ? (
+                  <>
+                    <ImageField
+                      key={slot}
+                      id={`fr-image-${slot}`}
+                      value={draft[SLOT_FIELD[slot]]}
+                      onChange={(url) => set(SLOT_FIELD[slot], url)}
+                      fit="contain"
+                      aspectClass={SLOT_ASPECT[slot]}
+                      recommended={IMAGE_SIZES[slot]}
                     />
-                  </Field>
-                </>
-              ) : (
-                <VideoField id="fr-video" value={draft.featuredVideo} onChange={(url) => set("featuredVideo", url)} />
-              )}
-              <Field
-                id="fr-photo-caption"
-                label={c.photoCaption}
-                hint={c.defaultHint.replace("{text}", DEFAULT_PHOTO_CAPTION)}
-                counter={<Counter value={draft.photoCaption} max={COPY_LIMITS.photoCaption} />}
-              >
-                <Input
+                    <p className="-mt-2 text-xs text-muted-foreground">{m.slotHint}</p>
+                    <Field id="fr-image-alt" label={f.imageAlt} hint={f.imageAltHint}>
+                      <Input
+                        id="fr-image-alt"
+                        value={draft.featuredImageAlt}
+                        maxLength={FUNDRAISER_LIMITS.alt}
+                        onChange={(event) => set("featuredImageAlt", event.target.value)}
+                      />
+                    </Field>
+                  </>
+                ) : (
+                  <VideoField id="fr-video" value={draft.featuredVideo} onChange={(url) => set("featuredVideo", url)} />
+                )}
+                <Field
                   id="fr-photo-caption"
-                  value={draft.photoCaption}
-                  placeholder={DEFAULT_PHOTO_CAPTION}
-                  maxLength={COPY_LIMITS.photoCaption}
-                  onChange={(event) => set("photoCaption", event.target.value)}
-                />
-              </Field>
-            </CardContent>
+                  label={c.photoCaption}
+                  hint={c.defaultHint.replace("{text}", DEFAULT_PHOTO_CAPTION)}
+                  counter={<Counter value={draft.photoCaption} max={COPY_LIMITS.photoCaption} />}
+                >
+                  <Input
+                    id="fr-photo-caption"
+                    value={draft.photoCaption}
+                    placeholder={DEFAULT_PHOTO_CAPTION}
+                    maxLength={COPY_LIMITS.photoCaption}
+                    onChange={(event) => set("photoCaption", event.target.value)}
+                  />
+                </Field>
+              </CardContent>
+            </ViewOnlyFieldset>
           </Card>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.money}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field id="fr-goal" label={f.goal} required>
-                  <Input
-                    id="fr-goal"
-                    inputMode="numeric"
-                    value={draft.goal}
-                    onChange={(event) => set("goal", event.target.value.replace(/[^\d,₹\s]/g, ""))}
-                    className="tabular-nums"
-                  />
-                </Field>
-                <Field id="fr-raised" label={f.raised}>
-                  <Input
-                    id="fr-raised"
-                    inputMode="numeric"
-                    value={draft.raised}
-                    onChange={(event) => set("raised", event.target.value.replace(/[^\d,₹\s]/g, ""))}
-                    className="tabular-nums"
-                  />
-                </Field>
-              </div>
-              <p className="-mt-2 text-xs text-muted-foreground">{f.raisedHint}</p>
-              <div className="flex flex-col gap-1.5 rounded-md border bg-muted/30 p-3">
-                <span className="text-xs text-muted-foreground">{f.preview}</span>
-                <span className="text-sm tabular-nums">
-                  <span className="font-semibold">{formatInr(raised)}</span>{" "}
-                  <span className="text-muted-foreground">
-                    {text.ofGoal.replace("{goal}", formatInr(goal))} · {percentRaised(raised, goal)}%
+          <ViewOnlyFieldset>
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.money}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field id="fr-goal" label={f.goal} required>
+                    <Input
+                      id="fr-goal"
+                      inputMode="numeric"
+                      value={draft.goal}
+                      onChange={(event) => set("goal", event.target.value.replace(/[^\d,₹\s]/g, ""))}
+                      className="tabular-nums"
+                    />
+                  </Field>
+                  <Field id="fr-raised" label={f.raised}>
+                    <Input
+                      id="fr-raised"
+                      inputMode="numeric"
+                      value={draft.raised}
+                      onChange={(event) => set("raised", event.target.value.replace(/[^\d,₹\s]/g, ""))}
+                      className="tabular-nums"
+                    />
+                  </Field>
+                </div>
+                <p className="-mt-2 text-xs text-muted-foreground">{f.raisedHint}</p>
+                <div className="flex flex-col gap-1.5 rounded-md border bg-muted/30 p-3">
+                  <span className="text-xs text-muted-foreground">{f.preview}</span>
+                  <span className="text-sm tabular-nums">
+                    <span className="font-semibold">{formatInr(raised)}</span>{" "}
+                    <span className="text-muted-foreground">
+                      {text.ofGoal.replace("{goal}", formatInr(goal))} · {percentRaised(raised, goal)}%
+                    </span>
                   </span>
-                </span>
-                <RaisedBar raised={raised} goal={goal} />
-              </div>
-              <Field id="fr-donate-url" label={f.donateUrl} hint={f.donateUrlHint} liveRequired>
-                <Input
-                  id="fr-donate-url"
-                  type="url"
-                  placeholder="https://"
-                  value={draft.donateUrl}
-                  maxLength={FUNDRAISER_LIMITS.url}
-                  onChange={(event) => set("donateUrl", event.target.value)}
-                />
-              </Field>
-            </CardContent>
-          </Card>
+                  <RaisedBar raised={raised} goal={goal} />
+                </div>
+                <Field id="fr-donate-url" label={f.donateUrl} hint={f.donateUrlHint} liveRequired>
+                  <Input
+                    id="fr-donate-url"
+                    type="url"
+                    placeholder="https://"
+                    value={draft.donateUrl}
+                    maxLength={FUNDRAISER_LIMITS.url}
+                    onChange={(event) => set("donateUrl", event.target.value)}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.buttons}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field
-                id="fr-view-label"
-                label={f.viewLabel}
-                hint={f.viewLabelHint}
-                counter={<Counter value={draft.viewButtonLabel} max={FUNDRAISER_LIMITS.buttonLabel} />}
-              >
-                <Input
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.buttons}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field
                   id="fr-view-label"
-                  value={draft.viewButtonLabel}
-                  placeholder={DEFAULT_VIEW_LABEL}
-                  maxLength={FUNDRAISER_LIMITS.buttonLabel}
-                  onChange={(event) => set("viewButtonLabel", event.target.value)}
-                />
-              </Field>
-              <Field
-                id="fr-donate-label"
-                label={f.donateLabel}
-                hint={f.donateLabelHint}
-                counter={<Counter value={draft.donateButtonLabel} max={FUNDRAISER_LIMITS.buttonLabel} />}
-              >
-                <Input
+                  label={f.viewLabel}
+                  hint={f.viewLabelHint}
+                  counter={<Counter value={draft.viewButtonLabel} max={FUNDRAISER_LIMITS.buttonLabel} />}
+                >
+                  <Input
+                    id="fr-view-label"
+                    value={draft.viewButtonLabel}
+                    placeholder={DEFAULT_VIEW_LABEL}
+                    maxLength={FUNDRAISER_LIMITS.buttonLabel}
+                    onChange={(event) => set("viewButtonLabel", event.target.value)}
+                  />
+                </Field>
+                <Field
                   id="fr-donate-label"
-                  value={draft.donateButtonLabel}
-                  placeholder={DEFAULT_DONATE_LABEL}
-                  maxLength={FUNDRAISER_LIMITS.buttonLabel}
-                  onChange={(event) => set("donateButtonLabel", event.target.value)}
-                />
-              </Field>
-            </CardContent>
-          </Card>
+                  label={f.donateLabel}
+                  hint={f.donateLabelHint}
+                  counter={<Counter value={draft.donateButtonLabel} max={FUNDRAISER_LIMITS.buttonLabel} />}
+                >
+                  <Input
+                    id="fr-donate-label"
+                    value={draft.donateButtonLabel}
+                    placeholder={DEFAULT_DONATE_LABEL}
+                    maxLength={FUNDRAISER_LIMITS.buttonLabel}
+                    onChange={(event) => set("donateButtonLabel", event.target.value)}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.dates}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field id="fr-starts" label={f.startsAt} liveRequired>
-                <TimePicker id="fr-starts" value={draft.startsAt} onChange={(next) => set("startsAt", next)} clearable />
-              </Field>
-              <Field id="fr-ends" label={f.endsAt} hint={f.datesHint} liveRequired>
-                <TimePicker id="fr-ends" value={draft.endsAt} onChange={(next) => set("endsAt", next)} clearable />
-              </Field>
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.dates}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field id="fr-starts" label={f.startsAt} liveRequired>
+                  <TimePicker id="fr-starts" value={draft.startsAt} onChange={(next) => set("startsAt", next)} clearable />
+                </Field>
+                <Field id="fr-ends" label={f.endsAt} hint={f.datesHint} liveRequired>
+                  <TimePicker id="fr-ends" value={draft.endsAt} onChange={(next) => set("endsAt", next)} clearable />
+                </Field>
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{text.editor.sections.copy}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field
-                id="fr-thanks-title"
-                label={c.thanksTitle}
-                hint={c.defaultHint.replace("{text}", DEFAULT_THANKS_TITLE)}
-                counter={<Counter value={draft.thanksTitle} max={COPY_LIMITS.thanksTitle} />}
-              >
-                <Input
+            <Card>
+              <CardHeader>
+                <CardTitle>{text.editor.sections.copy}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field
                   id="fr-thanks-title"
-                  value={draft.thanksTitle}
-                  placeholder={DEFAULT_THANKS_TITLE}
-                  maxLength={COPY_LIMITS.thanksTitle}
-                  onChange={(event) => set("thanksTitle", event.target.value)}
-                />
-              </Field>
-              <Field
-                id="fr-thanks-text"
-                label={c.thanksText}
-                hint={c.defaultHint.replace("{text}", DEFAULT_THANKS_TEXT)}
-                counter={<Counter value={draft.thanksText} max={COPY_LIMITS.thanksText} />}
-              >
-                <Textarea
+                  label={c.thanksTitle}
+                  hint={c.defaultHint.replace("{text}", DEFAULT_THANKS_TITLE)}
+                  counter={<Counter value={draft.thanksTitle} max={COPY_LIMITS.thanksTitle} />}
+                >
+                  <Input
+                    id="fr-thanks-title"
+                    value={draft.thanksTitle}
+                    placeholder={DEFAULT_THANKS_TITLE}
+                    maxLength={COPY_LIMITS.thanksTitle}
+                    onChange={(event) => set("thanksTitle", event.target.value)}
+                  />
+                </Field>
+                <Field
                   id="fr-thanks-text"
-                  rows={2}
-                  value={draft.thanksText}
-                  placeholder={DEFAULT_THANKS_TEXT}
-                  maxLength={COPY_LIMITS.thanksText}
-                  onChange={(event) => set("thanksText", event.target.value)}
-                />
-              </Field>
-            </CardContent>
-          </Card>
+                  label={c.thanksText}
+                  hint={c.defaultHint.replace("{text}", DEFAULT_THANKS_TEXT)}
+                  counter={<Counter value={draft.thanksText} max={COPY_LIMITS.thanksText} />}
+                >
+                  <Textarea
+                    id="fr-thanks-text"
+                    rows={2}
+                    value={draft.thanksText}
+                    placeholder={DEFAULT_THANKS_TEXT}
+                    maxLength={COPY_LIMITS.thanksText}
+                    onChange={(event) => set("thanksText", event.target.value)}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
 
-          {id ? (
+          </ViewOnlyFieldset>
+
+          {id && !viewOnly ? (
             <Button variant="destructive" disabled={busy} onClick={() => setPending("delete")}>
               {text.rowActions.delete}
             </Button>

@@ -17,6 +17,7 @@ import {
   waitingTone,
   statusLabel,} from "@/components/verifications/verification-format";
 import { Spinner } from "@/components/shared/spinner";
+import { useViewOnly } from "@/components/providers/view-only-provider";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/config/admin";
 import { useReviewShortcuts } from "@/hooks/use-review-shortcuts";
@@ -176,8 +177,9 @@ export function ReviewPane({
   const [unlocked, setUnlocked] = useState<{ id: string; details: UnlockedDetails } | null>(null);
   const decide = useDecideCertificate();
   const review = copy.verifications.review;
+  const viewOnly = useViewOnly();
 
-  const canDecide = Boolean(certificate) && certificate?.status === "pending";
+  const canDecide = !viewOnly && certificate?.status === "pending";
 
   useReviewShortcuts({
     onApprove: () => setDialog("approve"),
@@ -280,7 +282,7 @@ export function ReviewPane({
             <Claim label="Clinic" value={claims.clinicName} locked={detailsLocked} />
           </ClaimGroup>
 
-          {detailsLocked ? (
+          {detailsLocked && !viewOnly ? (
             <LockedDetails
               key={certificate.id}
               certificateId={certificate.id}
@@ -331,12 +333,19 @@ export function ReviewPane({
           <h3 className="text-sm font-medium">{review.documentHeading}</h3>
           {/* Keyed so moving to the next certificate remounts the viewer at a
               neutral zoom rather than inheriting the previous scan's. */}
-          <DocumentViewer
-            key={certificate.id}
-            certificateId={certificate.id}
-            hasDocument={certificate.hasDocument}
-            mimeType={certificate.mimeType}
-          />
+          {viewOnly && certificate.hasDocument ? (
+            <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              <Lock className="size-5" aria-hidden="true" />
+              {copy.common.fileNoAccess}
+            </div>
+          ) : (
+            <DocumentViewer
+              key={certificate.id}
+              certificateId={certificate.id}
+              hasDocument={certificate.hasDocument}
+              mimeType={certificate.mimeType}
+            />
+          )}
         </div>
       </div>
 

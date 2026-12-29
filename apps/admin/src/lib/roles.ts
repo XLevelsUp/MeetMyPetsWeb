@@ -4,7 +4,7 @@
  * themselves and is therefore worthless for authorization.
  */
 
-export const ADMIN_ROLES = ["super_admin", "moderator", "support"] as const;
+export const ADMIN_ROLES = ["super_admin", "moderator", "support", "observer"] as const;
 
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 
@@ -23,7 +23,7 @@ export function isAdminRole(value: unknown): value is AdminRole {
 export const ANALYTICS_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
 
 /** View the Users & Pets moderation surface (PII visible to all admins). */
-export const USERS_VIEW_ROLES: readonly AdminRole[] = ["super_admin", "moderator", "support"];
+export const USERS_VIEW_ROLES: readonly AdminRole[] = ["super_admin", "moderator", "support", "observer"];
 
 /** Read the audit log viewer. */
 export const AUDIT_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
@@ -64,6 +64,21 @@ export const TEAM_MESSAGE_ROLES: readonly AdminRole[] = ["super_admin", "moderat
 
 // Business directory (Spots businesses); the backend's business staff RPCs also refuse support.
 export const BUSINESS_ROLES: readonly AdminRole[] = ["super_admin", "moderator"];
+
+// Reading a surface: its staff plus observer. Use these only on pages and GET routes; anything that changes or unlocks data keeps the lists above.
+const withObserver = (roles: readonly AdminRole[]): readonly AdminRole[] => [...roles, "observer"];
+export const ANALYTICS_VIEW_ROLES = withObserver(ANALYTICS_ROLES);
+export const REPORTS_VIEW_ROLES = withObserver(REPORTS_ROLES);
+export const VERIFICATION_VIEW_ROLES = withObserver(VERIFICATION_ROLES);
+export const TRUST_VIEW_ROLES = withObserver(TRUST_ROLES);
+export const BLOG_VIEW_ROLES = withObserver(BLOG_ROLES);
+export const FUNDRAISER_VIEW_ROLES = withObserver(FUNDRAISER_ROLES);
+export const BUSINESS_VIEW_ROLES = withObserver(BUSINESS_ROLES);
+
+// Observer only looks: screens hide every button and export for it, and the routes refuse it anyway.
+export function isViewOnly(role: AdminRole): boolean {
+  return role === "observer";
+}
 
 /** Settings and admin-role management. */
 export const SETTINGS_ROLES: readonly AdminRole[] = ["super_admin"];
@@ -119,4 +134,5 @@ export const ROLE_LABELS: Record<AdminRole, string> = {
   super_admin: "Super Admin",
   moderator: "Moderator",
   support: "Support",
+  observer: "Observer",
 };
