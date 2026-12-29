@@ -2,18 +2,23 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { AdminRole } from "@/lib/roles";
 
 // Signs every request in as an observer; reaching the database would mean the role check let it through.
 const reachedDatabase = vi.hoisted(() => vi.fn());
+// While set, a request that passes the role check stops there, so the read tests never run any data code.
+const gate = vi.hoisted(() => ({ stopWhenAllowed: false }));
 vi.mock("@/lib/dal", () => {
   const session = { ok: true, userId: "00000000-0000-4000-8000-000000000001", email: "observer@example.dev", role: "observer" };
   return {
     verifySession: async () => session,
-    requireRole: async (...allowed: AdminRole[]) =>
-      allowed.includes("observer") ? session : { ok: false, reason: "forbidden", message: "Not allowed." },
+    requireRole: async (...allowed: AdminRole[]) => {
+      if (!allowed.includes("observer")) return { ok: false, reason: "forbidden", message: "Not allowed." };
+      if (gate.stopWhenAllowed) throw new Error("passed the role check");
+      return session;
+    },
   };
 });
 vi.mock("@/lib/supabase/admin", () => ({
@@ -61,15 +66,23 @@ async function call(route: (typeof routes)[number]) {
 }
 
 describe("observer", () => {
+  // Loading every route is the slow part, so it happens once and not inside a single test's time limit.
+  beforeAll(async () => {
+    await Promise.all([...new Set(routes.map((r) => r.file))].map((file) => import(/* @vite-ignore */ file)));
+  }, 60_000);
+
   it.each(refused)("is refused: $method $path", async (route) => {
+    gate.stopWhenAllowed = false;
     reachedDatabase.mockClear();
     expect((await call(route)).status).toBe(403);
     expect(reachedDatabase).not.toHaveBeenCalled();
   });
 
   it.each(readable)("may read: $path", async (route) => {
-    const response = await call(route).catch(() => null);
-    expect(response?.status).not.toBe(403);
+    gate.stopWhenAllowed = true;
+    reachedDatabase.mockClear();
+    await expect(call(route)).rejects.toThrow("passed the role check");
+    expect(reachedDatabase).not.toHaveBeenCalled();
   });
 
   it("covers every admin route", () => {
