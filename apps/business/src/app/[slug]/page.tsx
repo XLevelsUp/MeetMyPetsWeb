@@ -9,7 +9,7 @@ import { businessSummary, isMissing, isVerified, movedTo, previewImage, publicBu
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const b = await publicBusiness(slug);
-  if (!b) return { title: "Business", robots: { index: false, follow: false } };
+  if (!b) return { title: (await isMissing(slug)) ? "Page not found" : "Business", robots: { index: false, follow: false } };
 
   const { name, city, description } = businessSummary(b);
   const title = name ? (city ? `${name}, ${city}` : name) : "Business";

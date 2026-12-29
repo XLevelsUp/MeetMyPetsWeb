@@ -1,0 +1,168 @@
+/* --u is one Figma pixel, sized so the whole picture fits the screen; --m is the same for the mountains, which must also reach the edges. */
+.page {
+  --u: max(0.8px, min(100vw / 393, 100svh / 852));
+  --m: max(var(--u) * 1.06, 100svh / 804);
+  --middle: 196.5;
+  --peak-y: 408.4;
+  /* The 404: its top and text size. */
+  --ny: 171;
+  --n: 200;
+  background: linear-gradient(to top, #fffafa, #4056f4);
+}
+.scene { position: relative; width: 100%; pointer-events: none; height: calc(var(--u) * 476); }
+.scene > * { position: absolute; }
+
+/* On phones the 404 lands behind the mountains and words; from tablets up it passes in front of them. */
+.number {
+  z-index: -1;
+  top: calc(var(--u) * var(--ny));
+  left: 50%;
+  translate: -50% 0;
+  font-size: calc(var(--u) * var(--n));
+  line-height: 1.364;
+}
+
+.digit { display: inline-block; }
+
+.peak {
+  top: calc(var(--u) * var(--peak-y) + var(--m) * var(--y));
+  left: calc(50% + var(--m) * var(--x));
+  width: calc(var(--m) * var(--w));
+  height: calc(var(--m) * var(--h));
+  max-width: none;
+}
+.back { --x: -465.1; --y: 0; --w: 930.07; --h: 388.89; }
+.right { --x: -206.9; --y: 64; --w: 930.68; --h: 388.91; }
+.front { --x: -602.9; --y: 159.3; --w: 740.7; --h: 415.03; }
+
+.cloud {
+  z-index: 3;
+  top: calc(var(--u) * var(--y));
+  left: calc(50% + var(--u) * (var(--x) - var(--middle)));
+  width: calc(var(--u) * var(--cw));
+  height: calc(var(--u) * var(--ch));
+  max-width: none;
+  --cw: 128.8;
+  --ch: 51.85;
+}
+.cloudLeft { --x: -30; --y: 229; }
+.cloudMiddle { --x: 225; --y: 256; }
+.cloudRight { --x: 294; --y: 348; }
+
+.dog {
+  z-index: 4;
+  --x: 140;
+  --y: 283;
+  --dh: 177;
+  /* One pixel of the original drawing. */
+  --k: calc(var(--u) * var(--dh) / 1080);
+  top: calc(var(--u) * var(--y) + var(--k) * 90);
+  left: calc(50% + var(--u) * (var(--x) - var(--middle)) - var(--k) * 27);
+  width: calc(var(--k) * 660);
+  height: calc(var(--k) * 870);
+}
+.stage { position: absolute; top: 0; left: 0; max-width: none; width: calc(var(--k) * 660 * 490 / 380); height: 100%; }
+
+.words { padding-bottom: calc(var(--u) * 92); }
+.title { font-size: max(1.375rem, var(--u) * 28); max-width: calc(max(1.375rem, var(--u) * 28) * 12); }
+.line { margin-top: calc(var(--u) * 11); font-size: max(1.0625rem, var(--u) * 20); max-width: calc(max(1.0625rem, var(--u) * 20) * 14); }
+.buttons { position: relative; z-index: 3; margin-top: calc(var(--u) * 31); }
+.buttons > * { width: 220px; min-height: 48px; font-size: 1rem; }
+
+/* Tablet: not in Figma, so the phone's mountains with the desktop's side-by-side buttons. */
+@media (min-width: 768px) {
+  .page {
+    --u: max(0.6px, min(100vw / 768, 100svh / 1024));
+    --m: max(var(--u) * 1.35, 100svh / 720, 100vw / 620);
+    --middle: 384;
+    --peak-y: 450;
+    --ny: 90;
+    --n: 360;
+  }
+  .scene { height: calc(var(--u) * 580); }
+  .number { z-index: 2; }
+  .cloud { --cw: 250; --ch: 90.5; }
+  .cloudLeft { --x: -10; --y: 205; }
+  .cloudMiddle { --x: 425; --y: 262; }
+  .cloudRight { --x: 535; --y: 400; }
+  .dog { --x: 298; --y: 275; --dh: 270; }
+  .title { font-size: max(1.75rem, var(--u) * 40); max-width: calc(max(1.75rem, var(--u) * 40) * 13); }
+  .line { font-size: max(1.25rem, var(--u) * 28); max-width: none; }
+  .buttons { margin-top: calc(var(--u) * 44); gap: calc(var(--u) * 24); }
+  .buttons > * { width: max(220px, var(--u) * 260); min-height: max(48px, var(--u) * 48); font-size: max(1rem, var(--u) * 18); }
+}
+
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) {
+  .page {
+    --u: max(0.6px, min(100vw / 1440, 100svh / 1024));
+    --m: max(var(--u), 100vw / 1700);
+    --middle: 720;
+    --peak-y: 589.8;
+    --ny: 7;
+    --n: 600;
+    background: linear-gradient(1.344deg, #fffafa 20.847%, #4056f4 85.357%);
+  }
+  .scene { height: calc(var(--u) * 700); }
+  .back { --x: -786.4; --y: 0; --w: 1572.61; --h: 621.7; }
+  .right { --x: -98.4; --y: -23; --w: 1572.61; --h: 621.7; }
+  .front { --x: -1163.7; --y: 101.5; --w: 1111.37; --h: 607.19; }
+  .cloud { --cw: 392.08; --ch: 142; }
+  .cloudLeft { --x: 10; --y: 203; }
+  .cloudMiddle { --x: 783; --y: 290; }
+  .cloudRight { --x: 1044; --y: 535; }
+  .dog { --x: 599; --y: 358; --dh: 377; }
+  .title { font-size: max(1.75rem, var(--u) * 48); max-width: none; }
+  .line { font-size: max(1.25rem, var(--u) * 36); }
+  .buttons { margin-top: calc(var(--u) * 58); gap: calc(var(--u) * 70); }
+  .buttons > * { width: max(220px, var(--u) * 332); font-size: max(1rem, var(--u) * 20); }
+}
+
+/* Once, as the plug comes out: the 404 zooms back into place and the clouds arrive. */
+@keyframes zoom-back {
+  0% { opacity: 0; scale: 5.3; }
+  18% { opacity: 1; }
+}
+@keyframes cloud-arrive {
+  0% { translate: var(--from) 0; }
+}
+/* Then for ever: everything in the sky floats. */
+@keyframes float {
+  to { transform: translate3d(var(--drift, 0), var(--rise), 0); }
+}
+@keyframes button-in {
+  0% { opacity: 0; transform: translateX(calc(var(--u) * 130)); }
+  12% { opacity: 0.1; transform: translateX(calc(var(--u) * 99)); }
+  25% { opacity: 1; transform: translateX(calc(var(--u) * 19)); }
+  42% { transform: translateX(calc(var(--u) * -15)); }
+  60% { transform: translateX(calc(var(--u) * -10)); }
+  80% { transform: translateX(calc(var(--u) * -5)); }
+}
+/* Moves nothing: the dog reads its time from this, see puzzled-dog.tsx. */
+@keyframes clock {
+  to { --clock: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dog { animation: clock 8s linear infinite; }
+  .number { animation: zoom-back 1s ease-in-out 1.5s backwards; }
+  .digit { --rise: calc(var(--u) * var(--n) * -0.035); animation: float 2.6s ease-in-out 2.5s infinite alternate; }
+  .digit:nth-child(2) { animation-delay: 2.9s; }
+  .digit:nth-child(3) { animation-delay: 3.3s; }
+  .cloud {
+    --from: calc(50vw - var(--u) * (var(--x) - var(--middle)));
+    --drift: calc(var(--cw) * var(--u) * -0.16);
+    --rise: calc(var(--ch) * var(--u) * 0.12);
+    animation: cloud-arrive 1.9s cubic-bezier(0.22, 0.8, 0.3, 1) 1.65s backwards, float 5s ease-in-out 3.4s infinite alternate;
+    will-change: transform;
+  }
+  .cloudLeft {
+    --from: calc(-50vw - var(--u) * (var(--x) - var(--middle) + var(--cw)));
+    --drift: calc(var(--cw) * var(--u) * 0.16);
+    animation-delay: 1.8s, 3.6s;
+    animation-duration: 1.9s, 6s;
+  }
+  .cloudRight { --rise: calc(var(--ch) * var(--u) * -0.12); animation-delay: 1.95s, 3.8s; animation-duration: 1.9s, 5.5s; }
+}
+/* Only once: the buttons stay put afterwards, so they can always be tapped. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+  .buttons > * { animation: button-in 300ms linear 930ms backwards; }
+}
